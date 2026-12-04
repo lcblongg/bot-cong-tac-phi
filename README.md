@@ -34,9 +34,11 @@ streamlit run app.py
 ```
 
 ## Bản chạy tại máy (không cần web)
-`local/tao_cong_tac_phi.py` + `local/Tao cong tac phi.command` — bản dòng lệnh cũ, đọc
-file `config_cong_tac_phi.xlsx`. Chưa có OCR, khách sạn, nhiều chuyến và các kiểm tra mới
-của `core.py`; muốn đủ tính năng hãy dùng bản web. (File config/số liệu không đưa lên git.)
+`local/tao_cong_tac_phi.py` + `local/Tao cong tac phi.command` — lớp mỏng: chỉ đọc file
+`config_cong_tac_phi.xlsx` + thư mục hóa đơn, gọi `core.generate` (cùng logic bản web, kể cả OCR
+và các kiểm tra), rồi ghi file Excel và đổi tên hóa đơn tại chỗ. Script tự tìm `core.py` ở cùng
+thư mục, thư mục cha hoặc `data/`; đem sang máy khác thì chép kèm `core.py`.
+Chế độ có lưu trú / nhiều chuyến chỉ có ở bản web. File config/số liệu không đưa lên git.
 
 ## Test
 ```
