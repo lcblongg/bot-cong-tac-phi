@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import re
+import functools
 import html
 import email
 import email.header
@@ -30,6 +31,11 @@ MON = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun",
        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 DNTT_INV_ROW0, DNTT_INV_ROW_MAX, TRACUU_ROW0 = 27, 33, 3
+
+# Định mức — đổi quy định công ty thì sửa MỘT chỗ này.
+KM_RATE_1, KM_RATE_2, KM_TIER = 1500, 1900, 1000   # đ/km; 1000 km đầu / phần vượt
+HOTEL_RATE, PD_RATE = 500_000, 200_000            # đ/đêm khách sạn, đ/ngày per-diem
+PERDIEM_CODE = "AP4"                              # mã chứng từ ghi ở dòng Per-diem trong DNTT
 
 
 # ------------------------------ helpers thuần -----------------------------------
@@ -93,6 +99,8 @@ def chia_ky_cong_tac(tu, den, n):
     đoạn cuối kết thúc đúng 'den'.  21/07–20/08 (31 ngày) / 4 hóa đơn -> 7,8,8,8."""
     n = max(1, n)
     tong = (den - tu).days + 1
+    if n > tong:
+        raise ValueError(f"{n} hóa đơn nhưng kỳ chỉ có {tong} ngày.")
     base, rem = divmod(tong, n)
     doan, cur = [], tu
     for i in range(n):
@@ -104,10 +112,10 @@ def chia_ky_cong_tac(tu, den, n):
 
 
 def mileage_amount(km):
-    """Công thức bậc thang: 1000 km đầu × 1.500đ, phần vượt × 1.900đ."""
-    if km < 1000:
-        return round(km * 1500)
-    return round(1000 * 1500 + (km - 1000) * 1900)
+    """Công thức bậc thang: KM_TIER km đầu × KM_RATE_1, phần vượt × KM_RATE_2."""
+    if km < KM_TIER:
+        return round(km * KM_RATE_1)
+    return round(KM_TIER * KM_RATE_1 + (km - KM_TIER) * KM_RATE_2)
 
 
 def tidy_url(u):
@@ -159,6 +167,7 @@ def _pdf_first_image(pdf_bytes: bytes):
     return None
 
 
+@functools.lru_cache(maxsize=64)      # OCR chậm; cùng file chỉ chạy 1 lần
 def ocr_text(pdf_bytes: bytes) -> str:
     """OCR trang hóa đơn dạng ẢNH (Petrolimex). '' nếu không cài được tesseract."""
     ib = _pdf_first_image(pdf_bytes)
@@ -527,6 +536,9 @@ def generate(template_bytes: bytes,
         if not so:
             warn(f"Không đọc được số hóa đơn trong: {name}")
             continue
+        if so in data:
+            warn(f"HĐ {so} bị trùng (file {name}) — bỏ qua bản này.")
+            continue
         pre = "HĐD" if inv["loai"] == "D" else "HĐX"
         mark = "" if inv["dia_chi_ok"] else " [SAI ĐỊA CHỈ]"
         inv["_pre"] = pre
@@ -599,7 +611,11 @@ def generate(template_bytes: bytes,
             return R
 
     # --- 2b) nội dung DNTT: chia kỳ thành N đoạn ngày ---
-    doan = chia_ky_cong_tac(cfg.tu_ngay, cfg.den_ngay, len(rows))
+    try:
+        doan = chia_ky_cong_tac(cfg.tu_ngay, cfg.den_ngay, len(rows))
+    except ValueError as ex:
+        err(str(ex))
+        return R
     for row, (s, e) in zip(rows, doan):
         loai_hd = "HĐD" if row["_pdf"]["loai"] == "D" else "HĐX"
         loai_txt = "dầu" if loai_hd == "HĐD" else "xăng"
@@ -608,15 +624,19 @@ def generate(template_bytes: bytes,
         row["loai_hd"] = loai_hd
         row["web"] = row["_pdf"]["web"]
         row["ma_tra_cuu"] = row["_pdf"]["ma_tra_cuu"]
+        row["mst_ban"] = row["_pdf"]["mst_ban"]
         row["vat"] = int(round(row["_pdf"]["vat"] or 0))
         real = row["override"] if row["override"] is not None else row["_pdf"]["so_tien"]
         if real is None:
             err(f"Không đọc được số tiền HĐ {row['so_hd']}. Nhập tay 'Số tiền (ghi đè)'.")
             return R
         row["thanh_toan"] = int(round(real))
+        if row["override"] is None and row["_pdf"]["from_ocr"]:
+            warn(f"HĐ {row['so_hd']}: số tiền {row['thanh_toan']:,.0f} đọc bằng OCR từ ảnh — "
+                 f"hãy đối chiếu với hóa đơn gốc (hoặc nhập 'Số tiền (ghi đè)').")
 
     # --- 3) KM + tiền ---
-    if cfg.km_override:
+    if cfg.km_override is not None:
         R.km = float(cfg.km_override)
         R.km_source = "nhập tay"
     elif numbers_bytes:
@@ -635,8 +655,8 @@ def generate(template_bytes: bytes,
         return R
 
     R.tien_di_lai = mileage_amount(R.km)
-    R.tien_ks = cfg.so_dem * 500_000
-    R.tien_pd = cfg.so_ngay_pd * 200_000
+    R.tien_ks = cfg.so_dem * HOTEL_RATE
+    R.tien_pd = cfg.so_ngay_pd * PD_RATE
     R.tong_cp = R.tien_di_lai + R.tien_ks + R.tien_pd
     R.thu_chi_them = R.tong_cp - cfg.tam_ung
 
@@ -655,6 +675,10 @@ def generate(template_bytes: bytes,
     if can_co < goc_last:
         last["thanh_toan"] = can_co
         last["chua_vat"] = can_co - last["vat"]
+        if last["chua_vat"] < 0:
+            err(f"HĐ {last['so_hd']}: sau khi chỉnh còn {can_co:,.0f}đ, nhỏ hơn VAT "
+                f"{last['vat']:,.0f}đ → cột 'chưa VAT' âm. Thêm hóa đơn hoặc kiểm tra KM.")
+            return R
         log(f"Hóa đơn cuối HĐ {last['so_hd']}: {goc_last:,.0f} → {can_co:,.0f} "
             f"(chỉnh XUỐNG cho khớp KM).")
     elif can_co == goc_last:
@@ -739,8 +763,7 @@ class Layout:
     bk_claim_slots: int
     bk_claim_total_row: int
     bk_h3: str = "H3"
-    hotel_rate: int = 500_000
-    pd_rate: int = 200_000
+    pd_rate: int = PD_RATE
     bk_tong_cp_cell: str = "H25"
     bk_tam_ung_cell: str = "H23"
     bk_muc_dich_cell: str = "C4"
@@ -763,16 +786,25 @@ def detect_layout(wb) -> Layout:
     dn = wb["DNTT"]
     bk_name = next(s for s in wb.sheetnames if s.strip() == "Bảng kê chi tiết")
     bk = wb[bk_name]
-    tc_name = next((s for s in wb.sheetnames if s.strip() == "Tra cứu HĐ"), "Tra cứu HĐ")
+    tc_name = next((s for s in wb.sheetnames if s.strip() == "Tra cứu HĐ"), None)
+    miss = []                       # nhãn bắt buộc không thấy -> báo lỗi, KHÔNG đoán dòng
+
+    def need(v, label):
+        if v is None:
+            miss.append(label)
+        return v
+    if tc_name is None:
+        miss.append("sheet Tra cứu HĐ")
+        tc_name = "Tra cứu HĐ"
 
     # --- DNTT: khối trên ---
-    r_stt = _find_row(dn, "A", "STT", 1, 15) or 9
+    r_stt = need(_find_row(dn, "A", "STT", 1, 15), "STT") or 9
     desc0 = r_stt + 1
-    total_row = _find_row(dn, "A", "Tổng cộng", desc0, desc0 + 8) or (desc0 + 1)
+    total_row = need(_find_row(dn, "A", "Tổng cộng", desc0, desc0 + 8), "Tổng cộng") or (desc0 + 1)
     n_desc = max(1, total_row - desc0)
 
     # --- DNTT: bảng kê chứng từ ---
-    r_bk = _find_row(dn, "A", "BẢNG KÊ CHỨNG TỪ", 15, 40)
+    r_bk = need(_find_row(dn, "A", "BẢNG KÊ CHỨNG TỪ", 15, 40), "BẢNG KÊ CHỨNG TỪ")
     hdr = (_find_row(dn, "A", "STT", r_bk + 1, r_bk + 5) if r_bk else None) or (r_bk + 2 if r_bk else 26)
     inv0 = hdr + 2                       # có 1 dòng phụ đề "(chưa VAT)" ở giữa
     sum_row = None
@@ -786,19 +818,19 @@ def detect_layout(wb) -> Layout:
     slots = sum_row - inv0
 
     # --- Bảng kê chi tiết ---
-    r_dd = _find_row(bk, "B", "Địa điểm công tác", 1, 12) or 5
+    r_dd = need(_find_row(bk, "B", "Địa điểm công tác", 1, 12), "Địa điểm công tác") or 5
     trip0 = r_dd + 2
-    r_tong = _find_row(bk, "D", "Tổng:", trip0, trip0 + 15) or (trip0 + 6)
+    r_tong = need(_find_row(bk, "D", "Tổng:", trip0, trip0 + 15), "Tổng:") or (trip0 + 6)
     trip_slots = max(1, r_tong - trip0)
 
-    r_claim_hdr = _find_row(bk, "B", "(No.)", r_tong, r_tong + 6) or (r_tong + 3)
+    r_claim_hdr = need(_find_row(bk, "B", "(No.)", r_tong, r_tong + 6), "(No.)") or (r_tong + 3)
     claim0 = r_claim_hdr + 1
-    r_claim_total = _find_row(bk, "B", "Tổng cộng (Total)", claim0, claim0 + 15) or (claim0 + 6)
+    r_claim_total = need(_find_row(bk, "B", "Tổng cộng (Total)", claim0, claim0 + 15), "Tổng cộng (Total)") or (claim0 + 6)
     claim_slots = max(1, r_claim_total - claim0)
 
-    r_tongcp = _find_row(bk, "E", "Tổng chi phí", r_claim_total, r_claim_total + 5) or (r_claim_total + 1)
-    r_tamung = _find_row(bk, "E", "Tạm ứng", r_tongcp, r_tongcp + 4) or (r_tongcp + 1)
-    r_mucdich = _find_row(bk, "B", "Mục đích công tác", 1, 8) or 4
+    r_tongcp = need(_find_row(bk, "E", "Tổng chi phí", r_claim_total, r_claim_total + 5), "Tổng chi phí") or (r_claim_total + 1)
+    r_tamung = need(_find_row(bk, "E", "Tạm ứng", r_tongcp, r_tongcp + 4), "Tạm ứng") or (r_tongcp + 1)
+    r_mucdich = need(_find_row(bk, "B", "Mục đích công tác", 1, 8), "Mục đích công tác") or 4
 
     # định mức
     def _rate(label, default):
@@ -809,18 +841,20 @@ def detect_layout(wb) -> Layout:
                 if isinstance(v, (int, float)) and v > 1000:
                     return int(v)
         return default
-    hotel_rate = _rate("Khách sạn", 500_000)
-    pd_rate = _rate("Per-diem", 200_000)
+    pd_rate = _rate("Per-diem", PD_RATE)
 
     h3 = "H3" if isinstance(bk["H3"].value, str) and "Thời gian" in str(bk["H3"].value) else \
          (f"H{_find_row(bk, 'H', 'Thời gian/ Time', 1, 6) or 3}")
 
+    if miss:
+        raise ValueError("Mẫu Excel thiếu nhãn: " + "; ".join(miss) +
+                         ". BOT không đoán vị trí — hãy dùng file tháng trước, chưa sửa tiêu đề.")
     return Layout(
         dntt_desc_row0=desc0, dntt_n_desc=n_desc, dntt_total_row=total_row,
         dntt_inv_row0=inv0, dntt_inv_slots=slots, dntt_sum_row=sum_row,
         bk_sheet=bk_name, bk_trip_row0=trip0, bk_trip_slots=trip_slots,
         bk_claim_row0=claim0, bk_claim_slots=claim_slots, bk_claim_total_row=r_claim_total,
-        bk_h3=h3, hotel_rate=hotel_rate, pd_rate=pd_rate,
+        bk_h3=h3, pd_rate=pd_rate,
         bk_tong_cp_cell=f"H{r_tongcp}", bk_tam_ung_cell=f"H{r_tamung}",
         bk_muc_dich_cell=f"C{r_mucdich}",
         tc_sheet=tc_name, tc_row0=(_find_row(wb[tc_name], "B", "Loại HĐ", 1, 6) or 2) + 1,
@@ -957,6 +991,9 @@ def generate_multi(template_bytes: bytes,
         ma = _norm_ma(inv.get("ma_tra_cuu"))
         pre = "HĐKS" if inv["is_hotel"] else ("HĐD" if inv["loai"] == "D" else "HĐX")
         mark = "" if inv["dia_chi_ok"] else " [SAI ĐỊA CHỈ]"
+        if so and (so.lstrip("0") or so) in pdf_by_no:
+            warn(f"HĐ {so} bị trùng (file {name}) — bỏ qua bản này.")
+            continue
         if ma:
             pdf_by_ma[ma] = inv
         if so:
@@ -999,12 +1036,16 @@ def generate_multi(template_bytes: bytes,
     hotel_lines.sort(key=lambda h: h["trip_idx"])
 
     # --- XĂNG: bảng OCR gợi ý (người dùng đã soát); số tiền trống -> lấy lại từ OCR ---
-    gas_lines = []
+    gas_lines, gas_seen = [], set()
     for g in gas_rows:
         so = re.sub(r"\D", "", str(g.get("so_hd") or ""))
         if not so:
             continue
         key = so.lstrip("0") or so
+        if key in gas_seen:
+            warn(f"HĐ xăng {so} bị nhập 2 lần trong bảng — chỉ tính 1 lần.")
+            continue
+        gas_seen.add(key)
         eml = eml_by_no.get(key)
         pdf = pdf_by_no.get(key)
         if pdf is None and eml and _norm_ma(eml.get("ma_tra_cuu")):
@@ -1064,6 +1105,10 @@ def generate_multi(template_bytes: bytes,
     if can_co < goc_last:
         gas_lines[-1]["thanh_toan"] = can_co
         gas_lines[-1]["chua_vat"] = can_co - gas_lines[-1]["vat"]
+        if gas_lines[-1]["chua_vat"] < 0:
+            err(f"HĐ {gas_lines[-1]['so_hd']}: sau khi chỉnh còn {can_co:,.0f}đ, nhỏ hơn VAT "
+                f"{gas_lines[-1]['vat']:,.0f}đ → cột 'chưa VAT' âm. Thêm hóa đơn hoặc kiểm tra KM.")
+            return R
         log(f"Hóa đơn xăng cuối HĐ {gas_lines[-1]['so_hd']}: {goc_last:,.0f} → {can_co:,.0f} (chỉnh cho khớp KM).")
     elif can_co > goc_last:
         R.thieu = can_co - goc_last
@@ -1079,7 +1124,7 @@ def generate_multi(template_bytes: bytes,
     R.tong_hd = sum(g["thanh_toan"] for g in gas_lines)
     R.khop = abs(R.tong_hd - R.tien_di_lai) < 1
 
-    pd_line = {"so_hd": "AP4", "loai_hd": None, "mota": "Per-diem",
+    pd_line = {"so_hd": PERDIEM_CODE, "loai_hd": None, "mota": "Per-diem",
                "chua_vat": R.tien_pd, "vat": 0, "thanh_toan": R.tien_pd,
                "web": "", "ma_tra_cuu": "", "mst_ban": "", "trip_idx": None, "is_last": False}
     all_lines = gas_lines + hotel_lines + [pd_line]

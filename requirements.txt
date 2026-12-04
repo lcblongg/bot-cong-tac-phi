@@ -1,6 +1,6 @@
-streamlit>=1.40
-openpyxl>=3.1
-pypdf>=4.0
-numbers-parser>=4.15
-pytesseract>=0.3.10
-Pillow>=10.0
+streamlit>=1.40,<2
+openpyxl>=3.1,<4
+pypdf>=4.0,<7
+numbers-parser>=4.15,<5
+pytesseract>=0.3.10,<1
+Pillow>=10.0,<13
