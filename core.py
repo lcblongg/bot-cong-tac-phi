@@ -371,7 +371,7 @@ def fill_workbook(template_bytes: bytes, cfg: Config, invoices, km) -> bytes:
         tc[f"B{r}"] = inv["loai_hd"]
         tc[f"C{r}"] = inv["web"]
         tc[f"D{r}"] = inv["ma_tra_cuu"]
-        tc[f"E{r}"] = inv["so_hd"]
+        tc[f"E{r}"] = inv["mst_ban"]
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -493,6 +493,7 @@ def generate(template_bytes: bytes,
         row["loai_hd"] = loai_hd
         row["web"] = row["_pdf"]["web"]
         row["ma_tra_cuu"] = row["_pdf"]["ma_tra_cuu"]
+        row["mst_ban"] = row["_pdf"]["mst_ban"]
         row["vat"] = int(round(row["_pdf"]["vat"] or 0))
         real = row["override"] if row["override"] is not None else row["_pdf"]["so_tien"]
         if real is None:
