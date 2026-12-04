@@ -486,7 +486,7 @@ def fill_workbook(template_bytes: bytes, cfg: Config, invoices, km) -> bytes:
         tc[f"B{r}"] = inv["loai_hd"]
         tc[f"C{r}"] = inv["web"]
         tc[f"D{r}"] = inv["ma_tra_cuu"]
-        tc[f"E{r}"] = inv["so_hd"]
+        tc[f"E{r}"] = inv["mst_ban"]
 
     buf = io.BytesIO()
     wb.save(buf)
@@ -1175,7 +1175,7 @@ def _fill_multi(wb, L, cfg, trips, lines, per_trip_hotel, khu_vuc) -> bytes:
         tc[f"B{r}"] = ln["loai_hd"]
         tc[f"C{r}"] = ln["web"]
         tc[f"D{r}"] = ln["ma_tra_cuu"]
-        tc[f"E{r}"] = ln["mst_ban"] or ln["so_hd"]
+        tc[f"E{r}"] = ln["mst_ban"]
         r += 1
 
     buf = io.BytesIO()
