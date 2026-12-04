@@ -32,3 +32,13 @@ Tự tạo file Excel công tác phí hàng tháng từ hóa đơn xăng. Thiế
 pip3 install --user -r requirements.txt
 streamlit run app.py
 ```
+
+## Bản chạy tại máy (không cần web)
+`local/tao_cong_tac_phi.py` + `local/Tao cong tac phi.command` — bản dòng lệnh cũ, đọc
+file `config_cong_tac_phi.xlsx`. Chưa có OCR, khách sạn, nhiều chuyến và các kiểm tra mới
+của `core.py`; muốn đủ tính năng hãy dùng bản web. (File config/số liệu không đưa lên git.)
+
+## Test
+```
+python3 test_core.py
+```
