@@ -122,8 +122,8 @@ if MULTI:
                "Cột 'Chuyến' = số thứ tự dòng ở bảng chuyến (1, 2, 3…).")
     _gas_default = [{"Số hóa đơn": "", "Số tiền": None, "Chuyến": 1}]
     if inv_files:
-        sig = (tuple(sorted((f.name, f.size) for f in inv_files))
-               + tuple((str(t.tu), str(t.den)) for t in trips_now))
+        # chỉ đọc lại khi danh sách file đổi — sửa bảng chuyến KHÔNG được xóa số tiền đã soát tay
+        sig = tuple(sorted((f.name, f.size) for f in inv_files))
         if st.session_state.get("gas_seed_sig") != sig:
             with st.spinner("Đang đọc hóa đơn xăng (OCR)…"):
                 _pf = core.prefill_gas_rows(

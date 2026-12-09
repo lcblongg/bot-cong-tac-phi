@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "Chỉ để test bot-cong-tac-phi.html (so với core.py). Trang HTML không cần cài gì.",
+  "scripts": { "test": "node test_html.mjs" },
+  "devDependencies": {
+    "exceljs": "4.4.0",
+    "jsdom": "^24.1.0",
+    "pdfjs-dist": "3.11.174"
+  }
+}

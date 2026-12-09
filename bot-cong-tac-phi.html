@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOT Công tác phí</title>
+<style>
+  :root { --bg:#0B0E15; --bg2:#141926; --fg:#EEF2F8; --mute:#8a93a3; --acc:#48C8F5; --ok:#3fb950; --warn:#e3b341; --err:#f85149; --line:#262d3d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 28px 18px 80px; }
+  h1 { font-size:1.7rem; font-weight:800; letter-spacing:-.01em; margin:0; }
+  .by { color:var(--mute); font-size:.85rem; margin:2px 0 16px; }
+  h2 { font-size:1.15rem; margin:26px 0 6px; }
+  .cap { color:var(--mute); font-size:.85rem; margin:0 0 8px; }
+  details { background:var(--bg2); border:1px solid var(--line); border-radius:8px; padding:8px 14px; margin:10px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  label { display:block; font-size:.85rem; color:var(--mute); margin:0 0 3px; }
+  input, select, textarea { width:100%; background:var(--bg2); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font:inherit; }
+  input:focus, textarea:focus { outline:1px solid var(--acc); }
+  .row { display:grid; gap:12px; margin:10px 0; }
+  .c2 { grid-template-columns: 1fr 1fr; } .c3 { grid-template-columns: 1fr 1fr 1fr; } .c4 { grid-template-columns: repeat(4,1fr); }
+  @media (max-width:640px){ .c2,.c3,.c4 { grid-template-columns: 1fr; } }
+  .radio { display:flex; gap:18px; flex-wrap:wrap; margin:6px 0; }
+  .radio label { display:flex; align-items:center; gap:6px; color:var(--fg); font-size:.95rem; margin:0; cursor:pointer; }
+  .radio input { width:auto; }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:18px; text-align:center; color:var(--mute); cursor:pointer; background:var(--bg2); }
+  .drop.over { border-color:var(--acc); color:var(--fg); }
+  .files { font-size:.85rem; color:var(--mute); margin:6px 0; max-height:110px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { border-bottom:1px solid var(--line); padding:4px 6px; text-align:left; }
+  th { color:var(--mute); font-weight:600; font-size:.8rem; }
+  td input { padding:5px 7px; }
+  td.num, th.num { text-align:right; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--line); background:var(--bg2); color:var(--fg); padding:8px 14px; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); color:#04202b; border-color:var(--acc); font-weight:700; width:100%; padding:12px; font-size:1.02rem; }
+  button.primary:disabled { opacity:.55; cursor:wait; }
+  button.mini { padding:3px 9px; font-size:.8rem; }
+  .msg { border-radius:8px; padding:10px 14px; margin:8px 0; white-space:pre-wrap; border:1px solid; }
+  .msg.err { background:#2a1214; border-color:var(--err); } .msg.warn { background:#2a2312; border-color:var(--warn); }
+  .msg.ok { background:#122a18; border-color:var(--ok); } .msg.info { background:#10222c; border-color:var(--acc); }
+  .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:10px 0; }
+  .metric { background:var(--bg2); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .metric small { color:var(--mute); display:block; font-size:.78rem; } .metric b { font-size:1.15rem; }
+  .dl { display:grid; gap:10px; margin:12px 0; }
+  .log { color:var(--mute); font-size:.85rem; }
+  hr { border:0; border-top:1px solid var(--line); margin:22px 0; }
+  .hide { display:none !important; }
+  #status { color:var(--acc); font-size:.9rem; margin:6px 0; min-height:1.3em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>✨ BOT Công tác phí</h1>
+  <div class="by">Tự tạo file Excel công tác phí từ hóa đơn · chạy ngay trên trình duyệt — file không rời khỏi máy bạn · thiết kế bởi lcblongg</div>
+
+  <details>
+    <summary>📖 HƯỚNG DẪN SỬ DỤNG — bấm để mở</summary>
+    <p><b>Chế độ đơn giản</b> (không lưu trú, chỉ xăng): điền tháng/kỳ → thả hóa đơn xăng → gõ tổng KM →
+    chọn file Excel mẫu tháng trước → bấm tạo.</p>
+    <p><b>Chế độ có lưu trú / nhiều chuyến</b>: nhập <b>bảng chuyến</b> (địa điểm · từ–đến ngày · số đêm · KM mỗi chuyến) →
+    thả tất cả hóa đơn (xăng + khách sạn) → BOT <b>tự đọc số tiền hóa đơn xăng</b> (kể cả Petrolimex dạng ảnh, bằng OCR),
+    bạn chỉ soát lại → chọn file Excel mẫu → bấm tạo.</p>
+    <p>Kết quả: <b>1 file zip</b> = Excel + hóa đơn đã đổi tên (HĐX_&lt;số&gt;, HĐKS_&lt;số&gt;; địa chỉ sai gắn nhãn [SAI ĐỊA CHỈ]).
+    Cuối cùng mở file Excel bằng Excel/Numbers <b>một lần</b> cho công thức tự tính lại, rồi lưu.</p>
+    <p class="cap">Lưu ý: bản HTML không đọc được file Numbers — hãy gõ tay tổng KM. Lần đầu cần có mạng để tải thư viện
+    (đọc PDF, ghi Excel, OCR); dữ liệu hóa đơn vẫn xử lý trong máy bạn.</p>
+  </details>
+
+  <details>
+    <summary>Đơn vị người mua (kiểm tra địa chỉ trên hóa đơn)</summary>
+    <div class="row"><div><label>Tên đơn vị</label><input id="b_ten"></div>
+    <div><label>Mã số thuế</label><input id="b_mst"></div></div>
+    <div class="row"><div><label>Địa chỉ chuẩn</label><textarea id="b_dc" rows="2"></textarea></div></div>
+    <p class="cap">Mặc định CPM Việt Nam — công ty khác thì sửa. Được ghi nhớ trên máy này.</p>
+  </details>
+
+  <h2>Chế độ</h2>
+  <div class="radio" id="modeRadio">
+    <label><input type="radio" name="mode" value="simple" checked> Đơn giản — 1 chuyến, chỉ xăng (dùng KM)</label>
+    <label><input type="radio" name="mode" value="multi"> Có lưu trú / nhiều chuyến (khách sạn + per-diem)</label>
+  </div>
+
+  <h2>1 · Thông tin kỳ</h2>
+  <div class="row c3">
+    <div><label>Tháng công tác phí</label><input id="thang" placeholder="9/2026"></div>
+    <div><label>Kỳ — Từ ngày</label><input id="tu" type="date"></div>
+    <div><label>Kỳ — Đến ngày</label><input id="den" type="date"></div>
+  </div>
+  <div class="row c2">
+    <div><label>Tạm ứng (VND)</label><input id="tamung" type="number" min="0" step="100000" value="0"></div>
+    <div><label>Kiểm tra địa chỉ hóa đơn</label>
+      <div class="radio"><label><input type="radio" name="dc" value="flex" checked> Linh hoạt</label>
+      <label><input type="radio" name="dc" value="strict"> Chính xác tuyệt đối</label></div></div>
+  </div>
+  <div class="row"><div><label>Mục đích công tác (tùy chọn)</label><input id="mucdich"></div></div>
+
+  <!-- ============ CHẾ ĐỘ ĐƠN GIẢN ============ -->
+  <section id="sec-simple">
+    <div class="row"><div><label>Địa điểm công tác</label><input id="diadiem"></div></div>
+    <div class="row c2">
+      <div><label>Số đêm khách sạn</label><input id="sodem" type="number" min="0" value="0"></div>
+      <div><label>Số ngày Per-diem</label><input id="songaypd" type="number" min="0" value="0"></div>
+    </div>
+    <h2>2 · Hóa đơn xăng của kỳ</h2>
+    <div class="drop" id="drop-s">Kéo-thả hoặc bấm để chọn tất cả file .pdf và .eml của kỳ</div>
+    <div class="files" id="files-s"></div>
+    <h2>3 · Số KM</h2>
+    <div class="row c3"><div><label>Tổng KM công tác của kỳ</label><input id="km" type="number" min="0" step="1" value="0"></div></div>
+    <h2>4 · File Excel mẫu (tháng trước)</h2>
+    <div class="drop" id="drop-t1">Chọn file công tác phí THÁNG TRƯỚC của bạn (.xlsx)</div>
+    <div class="files" id="tmplname-s"></div>
+    <details><summary>Tùy chọn — tự đặt thứ tự / mô tả hóa đơn</summary>
+      <div id="tbl-manual"></div>
+    </details>
+  </section>
+
+  <!-- ============ CHẾ ĐỘ NHIỀU CHUYẾN ============ -->
+  <section id="sec-multi" class="hide">
+    <div class="row"><div><label>Khu vực chung (dòng tiêu đề DNTT)</label><input id="khuvuc" placeholder="Hưng Yên - Hà Nam - Ninh Bình"></div></div>
+    <h2>2 · Bảng chuyến công tác</h2>
+    <p class="cap">Mỗi dòng = 1 chuyến. Chuyến đi lại nội vùng cả tháng (không ngủ) → số đêm = 0.</p>
+    <div id="tbl-trips"></div>
+    <h2>3 · Hóa đơn (xăng + khách sạn)</h2>
+    <div class="drop" id="drop-m">Kéo-thả hoặc bấm để chọn tất cả .pdf và .eml của kỳ (cả xăng lẫn khách sạn)</div>
+    <div class="files" id="files-m"></div>
+    <h2>4 · Số tiền hóa đơn xăng — BOT tự đọc, soát lại nếu sai</h2>
+    <p class="cap">BOT tự đọc số tiền + ngày từ hóa đơn xăng (kể cả Petrolimex dạng ảnh) và đoán “Chuyến”.
+      Sai thì sửa thẳng trong bảng. Cột “Chuyến” = số thứ tự dòng ở bảng chuyến (1, 2, 3…).</p>
+    <button id="btnReadGas" class="mini">↻ Đọc lại hóa đơn xăng</button>
+    <div id="tbl-gas"></div>
+    <h2>5 · File Excel mẫu (tháng trước của bạn)</h2>
+    <div class="drop" id="drop-t2">Chọn file công tác phí THÁNG TRƯỚC (.xlsx) — BOT sao cấu trúc từ đây</div>
+    <div class="files" id="tmplname-m"></div>
+  </section>
+
+  <hr>
+  <button class="primary" id="go">▶ Tạo file công tác phí</button>
+  <div id="status"></div>
+  <div id="problems"></div>
+  <div id="result"></div>
+  <input type="file" id="pick" class="hide" multiple>
+</main>
+
+<!-- integrity = mã băm: trình duyệt từ chối chạy nếu file trên CDN bị đổi. Đổi phiên bản thì tính lại mã. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
+<script>
+"use strict";
+/* =====================================================================
+   BOT Công tác phí — bản HTML. Port từ core.py (cùng logic, chạy trong trình duyệt).
+   ===================================================================== */
+const DIA_CHI_CHUAN = "Tầng 5, Số 231 – 233 Lê Thánh Tôn, Phường Bến Thành, TP Hồ Chí Minh, Việt Nam";
+const TEN_NGUOI_MUA = "CÔNG TY CỔ PHẦN CPM VIỆT NAM";
+const MST_NGUOI_MUA = "0305908974";
+const MON = ["", "Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DNTT_INV_ROW0 = 27, DNTT_INV_ROW_MAX = 33, TRACUU_ROW0 = 3;
+// Định mức — đổi quy định công ty thì sửa MỘT chỗ này.
+const KM_RATE_1 = 1500, KM_RATE_2 = 1900, KM_TIER = 1000;
+const HOTEL_RATE = 500000, PD_RATE = 200000;
+const PERDIEM_CODE = "AP4";
+
+/* ---------------------------- ngày: số nguyên ngày ---------------------------- */
+const MS = 86400000;
+const mkD = (y, m, d) => Math.floor(Date.UTC(y, m - 1, d) / MS);
+const p2 = n => String(n).padStart(2, "0");
+const ymd = n => { const x = new Date(n * MS); return { y: x.getUTCFullYear(), m: x.getUTCMonth() + 1, d: x.getUTCDate() }; };
+const fmtD = n => { const { y, m, d } = ymd(n); return `${p2(d)}/${p2(m)}/${y}`; };
+const fmtDM = n => { const { m, d } = ymd(n); return `${p2(d)}/${p2(m)}`; };
+function validYMD(y, m, d) { const t = new Date(Date.UTC(y, m - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d; }
+function parseDate(v) {
+  if (v === null || v === undefined || v === "") return null;
+  if (typeof v === "number") return v;
+  const s = String(v).trim().replace(/[-.]/g, "/");
+  let m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(s);
+  if (m && validYMD(+m[1], +m[2], +m[3])) return mkD(+m[1], +m[2], +m[3]);
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s);
+  if (m) {
+    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
+    if (validYMD(y, +m[2], +m[1])) return mkD(y, +m[2], +m[1]);
+    if (validYMD(y, +m[1], +m[2])) return mkD(y, +m[1], +m[2]);
+  }
+  return null;
+}
+const todayN = () => { const t = new Date(); return mkD(t.getFullYear(), t.getMonth() + 1, t.getDate()); };
+
+/* ---------------------------- helpers thuần ---------------------------- */
+const collapse = s => (s || "").replace(/\s+/g, " ").trim();
+function parseMoney(s) { if (s === null || s === undefined) return null; const t = String(s).replace(/[^\d]/g, ""); return t ? parseInt(t, 10) : null; }
+function toNumber(v) { if (v === null || v === undefined || v === "") return null; if (typeof v === "number") return v; const n = parseFloat(String(v).replace(/[.,\s]/g, "")); return isNaN(n) ? null : n; }
+function parseMonthYear(v) {
+  const s = String(v || "").trim(); let m;
+  if ((m = /\b(\d{1,2})\s*[\/-]\s*(\d{4})\b/.exec(s))) return [+m[1], +m[2]];
+  if ((m = /\b(\d{4})\s*[\/-]\s*(\d{1,2})\b/.exec(s))) return [+m[2], +m[1]];
+  if ((m = /^\s*(\d{1,2})\s*$/.exec(s))) return [+m[1], new Date().getFullYear()];
+  return [null, null];
+}
+function chiaKy(tu, den, n) {
+  n = Math.max(1, n);
+  const tong = den - tu + 1;
+  if (n > tong) throw new Error(`${n} hóa đơn nhưng kỳ chỉ có ${tong} ngày.`);
+  const base = Math.floor(tong / n), rem = tong % n, out = []; let cur = tu;
+  for (let i = 0; i < n; i++) {
+    const dai = base + (i >= n - rem ? 1 : 0);
+    const end = i === n - 1 ? den : cur + Math.max(1, dai) - 1;
+    out.push([cur, end]); cur = end + 1;
+  }
+  return out;
+}
+const mileage = km => km < KM_TIER ? Math.round(km * KM_RATE_1) : Math.round(KM_TIER * KM_RATE_1 + (km - KM_TIER) * KM_RATE_2);
+function tidyUrl(u) {
+  u = (u || "").trim().replace(/[\/#]+$/, "");
+  if (!u) return "";
+  if (!u.startsWith("http")) u = "https://" + u;
+  if (u.includes("pvoil.vn")) return "https://hoadon.pvoil.vn/Invoice/search#";
+  if (u.includes("vnpt-invoice.com.vn")) return u + "/";
+  return u;
+}
+const stripDia = s => (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
+function normAddr(s) {
+  s = stripDia((s || "").normalize("NFC")).toLowerCase().trim();
+  s = s.replace(/[–—]/g, "-").replace(/\s*-\s*/g, "-");
+  s = s.replace(/tp\.?\s*ho chi minh|thanh pho ho chi minh|tp\s*hcm|tphcm|hcmc/g, "hcm");
+  s = s.replace(/\bso\b/g, " ").replace(/[.,]/g, " ");
+  return s.replace(/\s+/g, " ").trim();
+}
+const normMa = s => String(s || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+const lstr0 = s => String(s || "").replace(/^0+/, "");
+const baseName = n => n.replace(/\.[^.]+$/, "");
+const extOf = n => (n.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase();
+
+/* ---------------------------- đọc PDF + OCR ---------------------------- */
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+async function pdfText(bytes) {
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+    const parts = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const tc = await (await pdf.getPage(i)).getTextContent();
+      // ghép chữ theo toạ độ (giống pypdf): chỉ chèn dấu cách khi có khoảng hở thật hoặc xuống dòng
+      let out = "", prev = null;
+      for (const it of tc.items) {
+        if (prev && it.str !== "") {
+          const sameLine = Math.abs(it.transform[5] - prev.transform[5]) < (prev.height || 8) * 0.5;
+          const gap = it.transform[4] - (prev.transform[4] + prev.width);
+          if (!sameLine || gap > (it.height || prev.height || 8) * 0.12) out += " ";
+        }
+        out += it.str; if (it.hasEOL) out += "\n";
+        if (it.str !== "") prev = it;
+      }
+      parts.push(out);
+    }
+    return parts.join("\n");
+  } catch (e) { return ""; }
+}
+let _tessLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!_tessLoading) _tessLoading = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    s.integrity = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F"; s.crossOrigin = "anonymous";
+    s.onload = res; s.onerror = () => rej(new Error("Không tải được thư viện OCR (cần mạng)."));
+    document.head.appendChild(s);
+  });
+  return _tessLoading;
+}
+// Lanczos3 tách trục (cho ảnh xám) — chỉ dùng để phóng to ảnh trước OCR
+function lanczosGray(src, sw, sh, dw, dh) {
+  const L = x => { x = Math.abs(x); if (x < 1e-8) return 1; if (x >= 3) return 0; const px = Math.PI * x; return 3 * Math.sin(px) * Math.sin(px / 3) / (px * px); };
+  function pass(inp, iw, ih, ow, horizontal) {
+    const sc = (horizontal ? iw : ih) / ow, fs = Math.max(sc, 1), sup = 3 * fs, out = new Float32Array(horizontal ? ow * ih : iw * ow);
+    for (let o = 0; o < ow; o++) {
+      const c = (o + 0.5) * sc, lo = Math.max(0, Math.floor(c - sup + 0.5)), hi = Math.min((horizontal ? iw : ih), Math.floor(c + sup + 0.5)), w = [];
+      let sum = 0; for (let i = lo; i < hi; i++) { const v = L((i + 0.5 - c) / fs); w.push(v); sum += v; }
+      for (let q = 0; q < w.length; q++) w[q] /= sum;
+      if (horizontal) for (let y = 0; y < ih; y++) { let acc = 0; for (let i = lo; i < hi; i++) acc += inp[y * iw + i] * w[i - lo]; out[y * ow + o] = acc; }
+      else for (let x = 0; x < iw; x++) { let acc = 0; for (let i = lo; i < hi; i++) acc += inp[i * iw + x] * w[i - lo]; out[o * iw + x] = acc; }
+    }
+    return out;
+  }
+  const t = pass(src, sw, sh, dw, true), r = pass(t, dw, sh, dh, false), out = new Uint8Array(dw * dh);
+  for (let i = 0; i < out.length; i++) out[i] = Math.max(0, Math.min(255, Math.round(r[i])));
+  return out;
+}
+// Lấy ẢNH GỐC nhúng trong PDF (nét hơn chụp lại trang) — giống bản Python. Không có thì chụp trang.
+async function pageImageCanvas(page) {
+  try {
+    const ops = await page.getOperatorList(), OPS = pdfjsLib.OPS;
+    for (let i = 0; i < ops.fnArray.length; i++) {
+      const fn = ops.fnArray[i];
+      if (fn !== OPS.paintImageXObject && fn !== OPS.paintJpegXObject) continue;
+      const name = ops.argsArray[i][0];
+      const img = await new Promise(res => { try { page.objs.get(name, res); } catch (e) { res(null); } });
+      if (!img) continue;
+      const cv = document.createElement("canvas"), w = img.width, h = img.height; cv.width = w; cv.height = h;
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      if (img.bitmap) { ctx.drawImage(img.bitmap, 0, 0); return cv; }
+      if (!img.data) continue;
+      const im = ctx.createImageData(w, h), o = im.data, d = img.data;
+      if (img.kind === 3 || d.length === w * h * 4) o.set(d);
+      else if (img.kind === 2 || d.length === w * h * 3) for (let j = 0, k = 0; j < w * h; j++, k += 3) { o[j * 4] = d[k]; o[j * 4 + 1] = d[k + 1]; o[j * 4 + 2] = d[k + 2]; o[j * 4 + 3] = 255; }
+      else { const rb = (w + 7) >> 3; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = (d[y * rb + (x >> 3)] >> (7 - (x & 7))) & 1 ? 255 : 0, j = (y * w + x) * 4; o[j] = o[j + 1] = o[j + 2] = v; o[j + 3] = 255; } }
+      ctx.putImageData(im, 0, 0); return cv;
+    }
+  } catch (e) { /* rơi về chụp trang */ }
+  return null;
+}
+async function ocrText(bytes) {
+  try {
+    const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise, page = await pdf.getPage(1);
+    let src = await pageImageCanvas(page);
+    if (!src) {
+      const vp = page.getViewport({ scale: 3 });
+      src = document.createElement("canvas"); src.width = Math.round(vp.width); src.height = Math.round(vp.height);
+      const c0 = src.getContext("2d"); c0.fillStyle = "#fff"; c0.fillRect(0, 0, src.width, src.height);
+      await page.render({ canvasContext: c0, viewport: vp }).promise;
+    }
+    // phóng tới cạnh dài ~3000px (chỉ phóng to) bằng LANCZOS tự viết (giống PIL, không phụ thuộc trình duyệt),
+    // xám, tự cân tương phản (cắt 1% hai đầu) — KHÔNG nhị phân cứng
+    const sw = src.width, sh = src.height, sp = src.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, sw, sh).data;
+    let g = new Uint8Array(sw * sh);
+    for (let i = 0, j = 0; i < sp.length; i += 4, j++) g[j] = (sp[i] * 299 + sp[i + 1] * 587 + sp[i + 2] * 114) / 1000 | 0;
+    const k = Math.max(1, 3000 / Math.max(sw, sh)), nw = Math.round(sw * k), nh = Math.round(sh * k);
+    if (nw !== sw || nh !== sh) g = lanczosGray(g, sw, sh, nw, nh);
+    const hist = new Uint32Array(256); for (let i = 0; i < g.length; i++) hist[g[i]]++;
+    const cut = g.length * 0.01; let lo = 0, hi = 255, a = 0;
+    for (; lo < 255; lo++) { a += hist[lo]; if (a > cut) break; }
+    a = 0; for (; hi > 0; hi--) { a += hist[hi]; if (a > cut) break; }
+    if (hi > lo) for (let i = 0; i < g.length; i++) g[i] = Math.max(0, Math.min(255, (g[i] - lo) * 255 / (hi - lo)));
+    const cv = document.createElement("canvas"); cv.width = nw; cv.height = nh;
+    const ctx = cv.getContext("2d"), im = ctx.createImageData(nw, nh), px = im.data;
+    for (let i = 0, j = 0; i < g.length; i++, j += 4) { px[j] = px[j + 1] = px[j + 2] = g[i]; px[j + 3] = 255; }
+    ctx.putImageData(im, 0, 0);
+    await loadTesseract();
+    for (const lang of ["vie+eng", "eng"]) {
+      try { return (await Tesseract.recognize(cv, lang)).data.text || ""; } catch (e) { /* thử ngôn ngữ kế */ }
+    }
+  } catch (e) { /* OCR không khả dụng */ }
+  return "";
+}
+async function getDoc(rec, setStatus) {
+  if (!rec._doc) rec._doc = (async () => {
+    let raw = await pdfText(rec.bytes), t = collapse(raw.normalize("NFC")), ocr = false;
+    if (!t) { if (setStatus) setStatus(`Đang OCR ${rec.name}…`); raw = await ocrText(rec.bytes); t = collapse(raw.normalize("NFC")); ocr = !!t; }
+    return { raw, t, ocr };
+  })();
+  return rec._doc;
+}
+function ocrGasFields(raw) {
+  const flat = (raw || "").replace(/\s+/g, " "), d = { so_tien: null, ngay: null };
+  let m = /Ngày\s*(\d{1,2})\s*th[áaà]ng\s*(\d{1,2})\s*năm\s*(\d{4})/.exec(flat);
+  if (m && validYMD(+m[3], +m[2], +m[1])) d.ngay = mkD(+m[3], +m[2], +m[1]);
+  const toks = (flat.match(/(?<![\d])\d{1,3}(?:[.\s]\d{3})+(?![\d])/g) || []).map(x => parseInt(x.replace(/\D/g, ""), 10)).filter(v => v >= 30000 && v <= 20000000);
+  if (toks.length) { const c = {}; toks.forEach(v => c[v] = (c[v] || 0) + 1); d.so_tien = +Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; }
+  return d;
+}
+function similarity(a, b) {
+  if (a === b) return 1; const n = a.length, m = b.length; if (!n || !m) return 0;
+  let prev = Array.from({ length: m + 1 }, (_, j) => j);
+  for (let i = 1; i <= n; i++) { const cur = [i]; for (let j = 1; j <= m; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur; }
+  return 1 - prev[m] / Math.max(n, m);
+}
+function extractInvoice(doc, buyer) {
+  buyer = buyer || {};
+  const tenMua = buyer.ten || TEN_NGUOI_MUA, mstMua = buyer.mst || MST_NGUOI_MUA, dcChuan = buyer.dia_chi || DIA_CHI_CHUAN;
+  const d = { so_hd: null, so_tien: null, vat: 0, web: "", ma_tra_cuu: "", mst_ban: "", dia_chi_mua: "", dia_chi_ok: false,
+    ngay: null, loai: "X", is_hotel: false, from_ocr: false };
+  const t = doc.t; if (!t) return d;
+  if (doc.ocr) { d.from_ocr = true; const og = ocrGasFields(doc.raw); d.so_tien = og.so_tien; d.ngay = og.ngay; }
+  let m;
+  if (/thuê\s*phòng|phòng\s*nghỉ|lưu\s*trú|khách\s*sạn|nhà\s*nghỉ|homestay|motel|hotel/i.test(t)) {
+    d.is_hotel = true; d.loai = "KS";
+  }
+  m = /Số\s*\(No\)?\s*:\s*(\d{5,10})/.exec(t) || /Ký hiệu[^0-9]{0,20}?Số:\s*(\d{5,10})/.exec(t) || /(?<![\p{L}\p{N}_])Số:\s*(\d{5,10})(?![\d])/u.exec(t);
+  if (m) d.so_hd = m[1];
+  m = /[Tt]ra cứu[^:]*tại[^:]*:\s*(https?:\/\/[^\s,)]+|[a-z0-9.\-]+\.vn)/.exec(t) || /[Ww]ebsite tra cứu[^:]*:\s*(https?:\/\/[^\s,)]+|[a-z0-9.\-]+\.vn)/.exec(t);
+  if (m) d.web = tidyUrl(m[1]);
+  m = /[Mm]ã tra cứu[^:]*:\s*([A-Za-z0-9_\-*]+)/.exec(t);
+  if (m) d.ma_tra_cuu = m[1];
+  if (d.is_hotel) {
+    m = /Căn cước công dân\s*:\s*(\d{9,13})/.exec(t) || /MST\s*\/?\s*CCCD[^:]*:\s*(\d{9,13})/.exec(t);
+    if (m && m[1] !== mstMua) d.mst_ban = m[1];
+  } else {
+    m = /Đơn vị bán hàng[^:]*:\s*(.+?)\s*Mã số thuế[^:]*:\s*(\d{10,13})/.exec(t);
+    if (m) d.mst_ban = m[2];
+    else { m = /(SƠN HẢI|XĂNG DẦU[^0-9]{0,40})\s*(\d{10})/.exec(t); if (m) d.mst_ban = m[2]; }
+  }
+  const kkknt = t.includes("KKKNT") || t.replace(/ /g, "").includes("KKKNT");
+  m = /Tổng cộng tiền thanh toán[^:]*:\s*([\d.]+)/.exec(t) || /Tổng số tiền thanh toán[^:]*:\s*([\d.]+)/.exec(t) ||
+      /Cộng tiền bán hàng[^:]*:\s*([\d.]+)/.exec(t) || /Cộng tiền hàng[^:]*:\s*([\d.]+)/.exec(t);
+  if (m) d.so_tien = parseMoney(m[1]);
+  if (!kkknt) { m = /Tiền thuế GTGT[^:]*:\s*([\d.]+)/.exec(t); d.vat = m ? (parseMoney(m[1]) || 0) : 0; }
+  m = /Ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/.exec(t);
+  if (m && validYMD(+m[3], +m[2], +m[1])) d.ngay = mkD(+m[3], +m[2], +m[1]);
+  if (!d.is_hotel) { m = /(Xăng|Dầu)\s+[^\n]{0,40}?(Lít|Kg|lít|kg)(?![\p{L}\p{N}_])/iu.exec(t); if (m) d.loai = m[1][0].toLowerCase() === "d" ? "D" : "X"; }
+  m = /(Tầng\s*\d+[^\n]{5,120}?(?:Việt\s*Nam|Vietnam)\.?)/i.exec(t);
+  if (m) d.dia_chi_mua = collapse(m[1]);
+  const tnd = stripDia(t).toLowerCase();
+  if (!d.dia_chi_mua && doc.ocr) { m = /(tang\s*\d+.{5,120}?(?:viet\s*nam|vietnam)\.?)/i.exec(stripDia(t)); if (m) d.dia_chi_mua = collapse(m[1]); }   // OCR hay mất dấu
+  // PDF chữ: so khớp chính xác. Ảnh OCR hay sai 1-2 ký tự -> cho phép giống >= 88% (và có MST người mua).
+  const sameAddr = d.dia_chi_mua && (normAddr(d.dia_chi_mua) === normAddr(dcChuan) || (doc.ocr && similarity(normAddr(d.dia_chi_mua), normAddr(dcChuan)) >= 0.88));
+  d.dia_chi_ok = t.includes(mstMua) && !!sameAddr && (tnd.includes(stripDia(tenMua).toLowerCase()) || doc.ocr);
+  return d;
+}
+
+/* ---------------------------- đọc EML ---------------------------- */
+function decodeBytes(bytes, charset) { try { return new TextDecoder(charset || "utf-8").decode(bytes); } catch (e) { return new TextDecoder("utf-8").decode(bytes); } }
+function qpBytes(str, header) {
+  if (header) str = str.replace(/_/g, " ");
+  str = str.replace(/=\r?\n/g, "");
+  const out = [];
+  for (let i = 0; i < str.length; i++) {
+    const c = str[i];
+    if (c === "=" && /^[0-9A-Fa-f]{2}$/.test(str.substr(i + 1, 2))) { out.push(parseInt(str.substr(i + 1, 2), 16)); i += 2; }
+    else out.push(str.charCodeAt(i) & 255);
+  }
+  return new Uint8Array(out);
+}
+function b64Bytes(str) { try { const b = atob(str.replace(/[^A-Za-z0-9+\/=]/g, "")); return Uint8Array.from(b, c => c.charCodeAt(0)); } catch (e) { return new Uint8Array(); } }
+function decodeWords(s) {
+  return (s || "").replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g, (_, cs, enc, txt) =>
+    decodeBytes(enc.toLowerCase() === "b" ? b64Bytes(txt) : qpBytes(txt, true), cs)).replace(/\?=\s+=\?/g, "");
+}
+function parseMime(raw) {
+  const i = raw.search(/\r?\n\r?\n/);
+  const head = i < 0 ? raw : raw.slice(0, i), body = i < 0 ? "" : raw.slice(i).replace(/^\r?\n\r?\n/, "");
+  const h = {};
+  head.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/).forEach(l => { const k = l.indexOf(":"); if (k > 0) h[l.slice(0, k).toLowerCase()] = l.slice(k + 1).trim(); });
+  return { h, body };
+}
+function walkMime(raw, out) {
+  const { h, body } = parseMime(raw), ct = h["content-type"] || "text/plain";
+  const bm = /boundary="?([^";]+)"?/i.exec(ct);
+  if (/^multipart\//i.test(ct) && bm) {
+    const parts = body.split("--" + bm[1]); parts.slice(1).forEach(p => { if (!/^--/.test(p)) walkMime(p.replace(/^\r?\n/, ""), out); });
+    return;
+  }
+  if (!/^text\/(plain|html)/i.test(ct)) return;
+  const cs = (/charset="?([^";\s]+)"?/i.exec(ct) || [, "utf-8"])[1], enc = (h["content-transfer-encoding"] || "").toLowerCase();
+  let bytes;
+  if (enc === "base64") bytes = b64Bytes(body); else if (enc === "quoted-printable") bytes = qpBytes(body, false);
+  else bytes = Uint8Array.from(body, c => c.charCodeAt(0) & 255);
+  out.push(decodeBytes(bytes, cs));
+}
+function emlText(rec) {
+  if (!rec._eml) {
+    try {
+      const raw = Array.from(rec.bytes, b => String.fromCharCode(b)).join("");   // latin1 giữ nguyên byte
+      const { h } = parseMime(raw), parts = []; walkMime(raw, parts);
+      const html = parts.join("").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n));
+      rec._eml = [decodeWords(h["subject"] || ""), collapse(html.normalize("NFC"))];
+    } catch (e) { rec._eml = ["", ""]; }
+  }
+  return rec._eml;
+}
+function emlInvoiceNo(rec) {
+  const [subj, text] = emlText(rec);
+  for (const pat of [/[Ss]ố hóa đơn[:\s]*(\d{4,10})/, /[Hh]óa đơn điện tử số[:\s]*(\d{4,10})/, /gửi hóa đơn[^0-9]{0,20}số\s*(\d{4,10})/, /(?<![\p{L}\p{N}_])Số[:\s]*(\d{5,10})(?![\d])/u]) {
+    const m = pat.exec(subj + " " + text); if (m) return m[1];
+  }
+  return null;
+}
+function emlInfo(rec) {
+  const [subj, text] = emlText(rec), both = subj + " " + text;
+  const d = { so_hd: emlInvoiceNo(rec), ma_tra_cuu: "", web: "", is_hotel: null };
+  let m = /[Mm]ã\s*(?:số|tra cứu)[^:]{0,12}[:\s]+([A-Za-z0-9_\-*]{6,})/.exec(both);
+  if (m) d.ma_tra_cuu = m[1];
+  m = /(https?:\/\/[a-z0-9.\-]+(?:tra-cuu|invoice|hoadon)[a-z0-9.\/\-]*)/i.exec(both);
+  if (m) d.web = tidyUrl(m[1]);
+  else if (/petrolimex/i.test(both)) d.web = "https://hoadon.petrolimex.com.vn/";
+  else if (/meinvoice|misa/i.test(both)) d.web = "https://www.meinvoice.vn/tra-cuu";
+  if (/petrolimex|xăng|dầu/i.test(both)) d.is_hotel = false;
+  else if (/phòng nghỉ|khách sạn|nhà nghỉ/i.test(both)) d.is_hotel = true;
+  return d;
+}
+
+/* ---------------------------- Excel helpers (ExcelJS) ---------------------------- */
+function cellStr(ws, addr) {
+  const v = ws.getCell(addr).value;
+  if (v === null || v === undefined) return null;
+  if (typeof v === "object") { if (v.richText) return v.richText.map(t => t.text).join(""); if ("result" in v) return v.result === null || v.result === undefined ? null : String(v.result); if (v.text) return String(v.text); if (v instanceof Date) return v.toISOString(); return String(v); }
+  return String(v);
+}
+function setCell(ws, addr, val) { const c = ws.getCell(addr); c.value = (val === undefined ? null : val); }
+function sheetByTrim(wb, name) { return wb.worksheets.find(s => s.name.trim() === name) || null; }
+async function loadWb(buf) { const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf); return wb; }
+async function saveWb(wb) { return new Uint8Array(await wb.xlsx.writeBuffer()); }
+function findRow(ws, col, needle, r1 = 1, r2 = 60) {
+  const nl = needle.toLowerCase();
+  for (let r = r1; r < r2; r++) { const v = cellStr(ws, col + r); if (v !== null && v.toLowerCase().includes(nl)) return r; }
+  return null;
+}
+
+/* ---------------------------- fill_workbook (đơn giản) ---------------------------- */
+// chế độ đơn giản ghi ô cố định -> đối chiếu với nhãn trên mẫu; lệch thì báo lỗi, không ghi bừa (giống core.simple_layout)
+async function simpleLayout(tmplBuf) {
+  const L = detectLayout(await loadWb(tmplBuf));
+  const lech = [[`hóa đơn DNTT từ dòng ${DNTT_INV_ROW0}`, L.dntt_inv_row0 === DNTT_INV_ROW0 && L.dntt_inv_slots >= DNTT_INV_ROW_MAX - DNTT_INV_ROW0 + 1],
+    ["địa điểm/ngày ở dòng 7 (C7, D7)", L.trip0 === 7], ["KM ở D16", L.claim0 === 16], ["tạm ứng ở H23", L.tamUngCell === "H23"],
+    [`Tra cứu HĐ từ dòng ${TRACUU_ROW0}`, L.tcRow0 === TRACUU_ROW0]].filter(([, ok]) => !ok).map(([t]) => t);
+  if (lech.length) throw new Error("mẫu bị chèn/xóa dòng, lệch vị trí: " + lech.join("; ") + ". Dùng file tháng trước chưa sửa bố cục.");
+  return L;
+}
+async function fillSimple(tmplBuf, cfg, invoices, km) {
+  const wb = await loadWb(tmplBuf), dn = wb.getWorksheet("DNTT");
+  if (!dn) throw new Error("Mẫu không có sheet DNTT.");
+  const lbl = `${cfg.month}/${cfg.year}`;
+  setCell(dn, "G3", `Thời gian/ Time: ${lbl}`);
+  let c10 = String(cellStr(dn, "C10") || "Công tác phí tháng").trim().replace(/th[áa]ng\s*\S*\s*$/, `tháng ${lbl}`);
+  if (!c10.includes("tháng")) c10 += ` tháng ${lbl}`;
+  setCell(dn, "C10", c10);
+  for (let r = DNTT_INV_ROW0; r <= DNTT_INV_ROW_MAX; r++) for (const c of ["B", "F", "G", "H", "I", "J"]) setCell(dn, c + r, null);
+  invoices.forEach((inv, i) => {
+    const r = DNTT_INV_ROW0 + i;
+    if (r > DNTT_INV_ROW_MAX) throw new Error("Quá 7 hóa đơn — mẫu DNTT không đủ dòng.");
+    setCell(dn, "A" + r, i + 1); setCell(dn, "B" + r, inv.mota); setCell(dn, "F" + r, lbl);
+    setCell(dn, "G" + r, inv.chua_vat); setCell(dn, "H" + r, inv.vat); setCell(dn, "I" + r, inv.thanh_toan); setCell(dn, "J" + r, inv.so_hd);
+  });
+  const bk = sheetByTrim(wb, "Bảng kê chi tiết"); if (!bk) throw new Error("Mẫu không có sheet 'Bảng kê chi tiết'.");
+  setCell(bk, "H3", `Thời gian/ Time: ${p2(cfg.month)}/${cfg.year}`);
+  if (cfg.muc_dich) setCell(bk, "C4", cfg.muc_dich);
+  setCell(bk, "C7", cfg.dia_diem);
+  const a = ymd(cfg.tu_ngay), b = ymd(cfg.den_ngay);
+  setCell(bk, "D7", `${a.m}/${a.d}/${a.y} - ${b.m}/${b.d}/${b.y}`);
+  setCell(bk, "E7", cfg.so_dem); setCell(bk, "G7", cfg.so_ngay_pd);
+  setCell(bk, "D16", Math.round(km)); setCell(bk, "H23", cfg.tam_ung ? cfg.tam_ung : null);
+  const tc = sheetByTrim(wb, "Tra cứu HĐ"); if (!tc) throw new Error("Mẫu không có sheet 'Tra cứu HĐ'.");
+  for (let r = TRACUU_ROW0; r < TRACUU_ROW0 + 30; r++) for (const c of ["B", "C", "D", "E"]) setCell(tc, c + r, null);
+  invoices.forEach((inv, i) => {
+    const r = TRACUU_ROW0 + i;
+    setCell(tc, "B" + r, inv.loai_hd); setCell(tc, "C" + r, inv.web); setCell(tc, "D" + r, inv.ma_tra_cuu); setCell(tc, "E" + r, inv.mst_ban);
+  });
+  return saveWb(wb);
+}
+
+/* ---------------------------- Result ---------------------------- */
+const newResult = () => ({ ok: false, errors: [], warnings: [], log: [], km: 0, km_source: "", tien_di_lai: 0, tien_ks: 0, tien_pd: 0, tong_cp: 0,
+  thu_chi_them: 0, invoices: [], tong_hd: 0, khop: false, thieu: 0, xlsx: null, out_filename: "", renamed: [] });
+
+/* ---------------------------- generate (đơn giản) ---------------------------- */
+async function generate(tmplBuf, files, cfg, manual, setStatus) {
+  const R = newResult(), err = m => R.errors.push(m), warn = m => R.warnings.push(m), log = m => R.log.push(m);
+  if (!tmplBuf) err("Chưa có file Excel mẫu (tháng trước).");
+  if (cfg.den_ngay < cfg.tu_ngay) err(`'Đến ngày' (${fmtD(cfg.den_ngay)}) sớm hơn 'Từ ngày' (${fmtD(cfg.tu_ngay)}).`);
+  const pdfs = files.filter(f => extOf(f.name) === "pdf"), emls = files.filter(f => extOf(f.name) === "eml");
+  if (!pdfs.length) err("Chưa upload file PDF hóa đơn nào.");
+  if (R.errors.length) return R;
+  log(`Đọc ${pdfs.length} PDF + ${emls.length} EML.`);
+  const data = {};
+  for (const f of pdfs) {
+    const inv = extractInvoice(await getDoc(f, setStatus), cfg.buyer), so = inv.so_hd;
+    if (!so) { warn(`Không đọc được số hóa đơn trong: ${f.name}`); continue; }
+    if (so in data) { warn(`HĐ ${so} bị trùng (file ${f.name}) — bỏ qua bản này.`); continue; }
+    const pre = inv.loai === "D" ? "HĐD" : "HĐX", mark = inv.dia_chi_ok ? "" : " [SAI ĐỊA CHỈ]";
+    inv._pre = pre; R.renamed.push([f.name, `${pre}_${so}${mark}.pdf`]); data[so] = inv;
+    if (!inv.dia_chi_ok) warn(`HĐ ${so}: SAI/THIẾU ĐỊA CHỈ người mua — thấy “${inv.dia_chi_mua || "không tìm thấy"}”.`);
+  }
+  if (!Object.keys(data).length) { err("Không PDF nào đọc được số hóa đơn."); return R; }
+  for (const f of emls) {
+    const so = lstr0(emlInvoiceNo(f) || ""), match = so ? Object.keys(data).find(k => lstr0(k) === so) : null;
+    if (match) R.renamed.push([f.name, `${data[match]._pre}_${match}${data[match].dia_chi_ok ? "" : " [SAI ĐỊA CHỈ]"}.eml`]);
+    else warn(`EML không khớp hóa đơn nào: ${f.name}`);
+  }
+  let rows = [];
+  if (manual && manual.length) {
+    for (const m of manual) {
+      const so = String(m.so_hd || "").replace(/\D/g, "") || null, mota = String(m.mota || "").trim();
+      if (!so && !mota) continue;
+      rows.push({ so_hd: so, mota, override: parseMoney(m.override) });
+    }
+    const miss = [];
+    for (const row of rows) {
+      const p = data[row.so_hd] || Object.entries(data).find(([k]) => lstr0(k) === lstr0(row.so_hd || ""))?.[1];
+      if (!p) miss.push(row.so_hd || row.mota); else row._pdf = p;
+    }
+    if (miss.length) { err("Hóa đơn trong danh sách KHÔNG thấy PDF: " + miss.join(", ") + `\nPDF đang có: ${Object.keys(data).sort().join(", ")}`); return R; }
+  } else {
+    const items = Object.values(data);
+    items.forEach(v => { if (v.ngay && !(cfg.tu_ngay <= v.ngay && v.ngay <= cfg.den_ngay)) warn(`HĐ ${v.so_hd} ghi ngày ${fmtD(v.ngay)} — ngoài kỳ ${fmtDM(cfg.tu_ngay)}–${fmtDM(cfg.den_ngay)} (vẫn dùng).`); });
+    items.sort((a, b) => ((a.ngay ?? 1e9) - (b.ngay ?? 1e9)) || ((a.so_tien || 0) - (b.so_tien || 0)) || (a.so_hd < b.so_hd ? -1 : 1));
+    rows = items.map(v => ({ so_hd: v.so_hd, mota: "", override: null, _pdf: v }));
+    log(`Tự lập ${rows.length} hóa đơn (giữ hết), sắp theo ngày.`);
+  }
+  if (!rows.length) { err("Không có hóa đơn nào."); return R; }
+  if (rows.length > 7) { err(`${rows.length} hóa đơn — mẫu DNTT chỉ 7 dòng. Bớt bớt hóa đơn.`); return R; }
+  if (cfg.strict_addr) { const bad = rows.filter(r => !r._pdf.dia_chi_ok).map(r => r.so_hd); if (bad.length) { err("Chế độ 'Chính xác tuyệt đối': các HĐ sai địa chỉ — " + bad.join(", ")); return R; } }
+  let doan; try { doan = chiaKy(cfg.tu_ngay, cfg.den_ngay, rows.length); } catch (e) { err(e.message); return R; }
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i], [s, e] = doan[i], loai = row._pdf.loai === "D" ? "HĐD" : "HĐX";
+    if (!row.mota) row.mota = `CP ${loai === "HĐD" ? "dầu" : "xăng"} xe: ${fmtD(s)} - ${fmtD(e)}`;
+    row.loai_hd = loai; row.web = row._pdf.web; row.ma_tra_cuu = row._pdf.ma_tra_cuu; row.mst_ban = row._pdf.mst_ban;
+    row.vat = Math.round(row._pdf.vat || 0);
+    const real = row.override !== null ? row.override : row._pdf.so_tien;
+    if (real === null || real === undefined) { err(`Không đọc được số tiền HĐ ${row.so_hd}. Nhập tay 'Số tiền (ghi đè)'.`); return R; }
+    row.thanh_toan = Math.round(real);
+    if (row.override === null && row._pdf.from_ocr) warn(`HĐ ${row.so_hd}: số tiền ${row.thanh_toan.toLocaleString("en-US")} đọc bằng OCR từ ảnh — hãy đối chiếu với hóa đơn gốc (hoặc nhập 'Số tiền (ghi đè)').`);
+  }
+  if (!(cfg.km_override > 0)) { err("Chưa có số KM: hãy gõ tổng KM."); return R; }
+  R.km = cfg.km_override; R.km_source = "nhập tay";
+  let L; try { L = await simpleLayout(tmplBuf); } catch (e) { err("File Excel mẫu: " + e.message); return R; }
+  R.tien_di_lai = mileage(R.km); R.tien_ks = cfg.so_dem * HOTEL_RATE; R.tien_pd = cfg.so_ngay_pd * L.pdRate;
+  R.tong_cp = R.tien_di_lai + R.tien_ks + R.tien_pd; R.thu_chi_them = R.tong_cp - cfg.tam_ung;
+  rows.forEach(r => r.chua_vat = r.thanh_toan - r.vat);
+  const last = rows[rows.length - 1], gocLast = last.thanh_toan;
+  const tongKhac = rows.slice(0, -1).reduce((a, r) => a + r.thanh_toan, 0), canCo = Math.round(R.tien_di_lai - tongKhac);
+  const n0 = x => Math.round(x).toLocaleString("en-US");
+  if (canCo < 0) { err(`Các hóa đơn TRƯỚC hóa đơn cuối (${n0(tongKhac)}) đã VƯỢT tiền đi lại theo KM (${n0(R.tien_di_lai)}). Bớt hóa đơn hoặc kiểm tra lại KM / kỳ ngày.`); return R; }
+  if (canCo < gocLast) {
+    last.thanh_toan = canCo; last.chua_vat = canCo - last.vat;
+    if (last.chua_vat < 0) { err(`HĐ ${last.so_hd}: sau khi chỉnh còn ${n0(canCo)}đ, nhỏ hơn VAT ${n0(last.vat)}đ → cột 'chưa VAT' âm. Thêm hóa đơn hoặc kiểm tra KM.`); return R; }
+    log(`Hóa đơn cuối HĐ ${last.so_hd}: ${n0(gocLast)} → ${n0(canCo)} (chỉnh XUỐNG cho khớp KM).`);
+  } else if (canCo === gocLast) log("Tổng hóa đơn khớp sẵn tiền đi lại theo KM — không chỉnh gì.");
+  else { R.thieu = canCo - gocLast; warn(`THIẾU HÓA ĐƠN: còn thiếu ${n0(R.thieu)} đồng so với tiền đi lại theo KM. Bổ sung thêm hóa đơn rồi tạo lại. (BOT KHÔNG bịa tăng hóa đơn cuối.)`); }
+  rows.forEach((r, j) => r.is_last = j === rows.length - 1);
+  R.invoices = rows; R.tong_hd = rows.reduce((a, r) => a + r.thanh_toan, 0); R.khop = Math.abs(R.tong_hd - R.tien_di_lai) < 1;
+  try { R.xlsx = await fillSimple(tmplBuf, cfg, rows, R.km); } catch (e) { err("Lỗi khi điền Excel: " + e.message); return R; }
+  R.out_filename = `CS Le Cong Bao Long - ${MON[cfg.month]} ${cfg.year}.xlsx`; R.ok = true; return R;
+}
+
+/* ====================== CHẾ ĐỘ NHIỀU CHUYẾN / CÓ LƯU TRÚ ====================== */
+const tripRange = t => `${fmtD(t.tu)} - ${fmtD(t.den)}`;
+function detectLayout(wb) {
+  const dn = wb.getWorksheet("DNTT"); if (!dn) throw new Error("Mẫu không có sheet DNTT.");
+  const bk = sheetByTrim(wb, "Bảng kê chi tiết"); if (!bk) throw new Error("Mẫu không có sheet 'Bảng kê chi tiết'.");
+  const tcs = sheetByTrim(wb, "Tra cứu HĐ"), miss = [];
+  const need = (v, label) => { if (v === null) miss.push(label); return v; };
+  if (!tcs) miss.push("sheet Tra cứu HĐ");
+  const rStt = need(findRow(dn, "A", "STT", 1, 15), "STT") ?? 9, desc0 = rStt + 1;
+  need(findRow(dn, "A", "Tổng cộng", desc0, desc0 + 8), "Tổng cộng");
+  const rBk = need(findRow(dn, "A", "BẢNG KÊ CHỨNG TỪ", 15, 40), "BẢNG KÊ CHỨNG TỪ");
+  const hdr = (rBk ? findRow(dn, "A", "STT", rBk + 1, rBk + 5) : null) ?? (rBk ? rBk + 2 : 26), inv0 = hdr + 2;
+  let sumRow = null;
+  for (let r = inv0; r < inv0 + 40; r++) {
+    const v = dn.getCell("G" + r).value, f = v && typeof v === "object" ? (v.formula || v.sharedFormula || "") : (typeof v === "string" ? v.replace(/^=/, "") : "");
+    if (typeof f === "string" && f.replace(/ /g, "").toUpperCase().startsWith("SUM(G")) { sumRow = r; break; }
+  }
+  if (sumRow === null) sumRow = inv0 + 7;
+  const slots = sumRow - inv0;
+  const rDd = need(findRow(bk, "B", "Địa điểm công tác", 1, 12), "Địa điểm công tác") ?? 5, trip0 = rDd + 2;
+  const rTong = need(findRow(bk, "D", "Tổng:", trip0, trip0 + 15), "Tổng:") ?? (trip0 + 6), tripSlots = Math.max(1, rTong - trip0);
+  const rClaimHdr = need(findRow(bk, "B", "(No.)", rTong, rTong + 6), "(No.)") ?? (rTong + 3), claim0 = rClaimHdr + 1;
+  const rClaimTotal = need(findRow(bk, "B", "Tổng cộng (Total)", claim0, claim0 + 15), "Tổng cộng (Total)") ?? (claim0 + 6), claimSlots = Math.max(1, rClaimTotal - claim0);
+  const rTongcp = need(findRow(bk, "E", "Tổng chi phí", rClaimTotal, rClaimTotal + 5), "Tổng chi phí") ?? (rClaimTotal + 1);
+  const rTamung = need(findRow(bk, "E", "Tạm ứng", rTongcp, rTongcp + 4), "Tạm ứng") ?? (rTongcp + 1);
+  const rMucdich = need(findRow(bk, "B", "Mục đích công tác", 1, 8), "Mục đích công tác") ?? 4;
+  let pdRate = PD_RATE;
+  const rr = findRow(bk, "H", "Per-diem", 4, 10);
+  if (rr) for (const c of ["I", "J", "K"]) { const v = bk.getCell(c + rr).value; if (typeof v === "number" && v > 1000) { pdRate = Math.round(v); break; } }
+  if (miss.length) throw new Error("Mẫu Excel thiếu nhãn: " + miss.join("; ") + ". BOT không đoán vị trí — hãy dùng file tháng trước, chưa sửa tiêu đề.");
+  const h3v = cellStr(bk, "H3");
+  const h3 = h3v && h3v.includes("Thời gian") ? "H3" : "H" + (findRow(bk, "H", "Thời gian/ Time", 1, 6) || 3);
+  return { dntt_desc_row0: desc0, dntt_inv_row0: inv0, dntt_inv_slots: slots, dntt_sum_row: sumRow,
+    bk_sheet: bk, trip0, tripSlots, claim0, claimSlots, h3, pdRate, tamUngCell: "H" + rTamung,
+    mucDichCell: "C" + rMucdich, tc: tcs, tcRow0: (tcs ? findRow(tcs, "B", "Loại HĐ", 1, 6) : null) ? findRow(tcs, "B", "Loại HĐ", 1, 6) + 1 : 3,
+    requestor: String(cellStr(dn, "D5") || "").trim() };
+}
+function matchHotelTrip(ngay, trips) {
+  let over = trips.map((t, i) => [i, t]).filter(([, t]) => t.so_dem > 0); if (!over.length) over = trips.map((t, i) => [i, t]);
+  if (ngay !== null && ngay !== undefined) {
+    const chua = over.filter(([, t]) => t.tu - 1 <= ngay && ngay <= t.den + 1);
+    if (chua.length) return chua.reduce((a, b) => (b[1].den - b[1].tu) < (a[1].den - a[1].tu) ? b : a)[0];
+    return over.reduce((a, b) => Math.min(Math.abs(ngay - b[1].tu), Math.abs(ngay - b[1].den)) < Math.min(Math.abs(ngay - a[1].tu), Math.abs(ngay - a[1].den)) ? b : a)[0];
+  }
+  return over[0][0];
+}
+function matchAnyTrip(ngay, trips) {
+  if (!trips.length) return 0;
+  if (ngay !== null && ngay !== undefined) {
+    const inside = trips.map((t, i) => i).filter(i => trips[i].tu - 1 <= ngay && ngay <= trips[i].den + 1);
+    if (inside.length) return inside.reduce((a, b) => (trips[b].den - trips[b].tu) < (trips[a].den - trips[a].tu) ? b : a);
+    const dist = i => Math.min(Math.abs(ngay - trips[i].tu), Math.abs(ngay - trips[i].den));
+    return trips.map((t, i) => i).reduce((a, b) => dist(b) < dist(a) ? b : a);
+  }
+  return 0;
+}
+async function prefillGasRows(files, trips, setStatus) {
+  const pdfs = files.filter(f => extOf(f.name) === "pdf"), emls = files.filter(f => extOf(f.name) === "eml");
+  const gas = [], hotelNos = new Set();
+  for (const f of pdfs) {
+    let inv; try { inv = extractInvoice(await getDoc(f, setStatus), null); } catch (e) { continue; }
+    if (inv.is_hotel) { if (inv.so_hd) hotelNos.add(lstr0(inv.so_hd) || inv.so_hd); continue; }
+    gas.push([f.name, inv]);
+  }
+  const emlByMa = {}, emlGasNos = [];
+  for (const f of emls) {
+    const info = emlInfo(f), so = (info.so_hd || "").trim(), ma = normMa(info.ma_tra_cuu);
+    if (!so) continue;
+    if (info.is_hotel || hotelNos.has(lstr0(so) || so)) continue;
+    emlGasNos.push(so); if (ma) emlByMa[ma] = so;
+  }
+  const rows = [], seen = new Set();
+  for (const [name, inv] of gas) {
+    const ma = normMa(inv.ma_tra_cuu), so = (ma ? emlByMa[ma] : null) || inv.so_hd || (name.replace(/\D/g, "") || null);
+    if (!so || seen.has(so)) continue; seen.add(so);
+    rows.push({ so_hd: so, so_tien: inv.so_tien, chuyen: matchAnyTrip(inv.ngay, trips) + 1, _ngay: inv.ngay });
+  }
+  for (const so of emlGasNos) if (!seen.has(so)) { seen.add(so); rows.push({ so_hd: so, so_tien: null, chuyen: 1, _ngay: null }); }
+  rows.sort((a, b) => ((a._ngay ?? 1e9) - (b._ngay ?? 1e9)) || (a.so_hd < b.so_hd ? -1 : 1));
+  rows.forEach(r => delete r._ngay); return rows;
+}
+async function fillMulti(wb, L, cfg, trips, lines, perTripHotel, khuVuc) {
+  const dn = wb.getWorksheet("DNTT"), lbl = `${cfg.month}/${cfg.year}`;
+  setCell(dn, "G3", `Thời gian/ Time: ${lbl}`);
+  setCell(dn, "C" + L.dntt_desc_row0, `Công tác phí ${khuVuc} tháng ${lbl}`);
+  for (let r = L.dntt_inv_row0; r < L.dntt_sum_row; r++) for (const c of ["A", "B", "F", "G", "H", "I", "J"]) setCell(dn, c + r, null);
+  const proj = String(cellStr(dn, "B" + L.dntt_desc_row0) || "").trim();
+  lines.forEach((ln, i) => {
+    const r = L.dntt_inv_row0 + i;
+    setCell(dn, "A" + r, i + 1); if (i === 0 && proj) setCell(dn, "D" + r, proj);
+    setCell(dn, "B" + r, ln.mota); setCell(dn, "F" + r, lbl); setCell(dn, "G" + r, ln.chua_vat); setCell(dn, "H" + r, ln.vat);
+    setCell(dn, "I" + r, ln.thanh_toan); setCell(dn, "J" + r, ln.so_hd);
+  });
+  const bk = L.bk_sheet;
+  setCell(bk, L.h3, `Thời gian/ Time: ${p2(cfg.month)}/${cfg.year}`);
+  if (cfg.muc_dich) setCell(bk, L.mucDichCell, cfg.muc_dich);
+  for (let i = 0; i < L.tripSlots; i++) {
+    const r = L.trip0 + i;
+    if (i < trips.length) { setCell(bk, "C" + r, trips[i].dia_diem); setCell(bk, "D" + r, tripRange(trips[i])); setCell(bk, "E" + r, trips[i].so_dem); }
+    else { setCell(bk, "C" + r, null); setCell(bk, "D" + r, null); setCell(bk, "E" + r, 0); }
+  }
+  for (let i = 0; i < L.claimSlots; i++) {
+    const r = L.claim0 + i;
+    if (i < trips.length) { setCell(bk, "D" + r, Math.round(trips[i].km)); const hv = perTripHotel[i]; setCell(bk, "F" + r, hv ? hv : null); }
+    else { setCell(bk, "D" + r, null); setCell(bk, "F" + r, null); }
+  }
+  setCell(bk, L.tamUngCell, cfg.tam_ung ? cfg.tam_ung : null);
+  const tc = L.tc;
+  for (let r = L.tcRow0; r < L.tcRow0 + 40; r++) for (const c of ["B", "C", "D", "E"]) setCell(tc, c + r, null);
+  let r = L.tcRow0;
+  for (const ln of lines) { if (!ln.loai_hd) continue; setCell(tc, "B" + r, ln.loai_hd); setCell(tc, "C" + r, ln.web); setCell(tc, "D" + r, ln.ma_tra_cuu); setCell(tc, "E" + r, ln.mst_ban); r++; }
+  return saveWb(wb);
+}
+async function generateMulti(tmplBuf, files, cfg, trips, gasRows, khuVuc, setStatus) {
+  const R = newResult(), err = m => R.errors.push(m), warn = m => R.warnings.push(m), log = m => R.log.push(m);
+  if (!tmplBuf) err("Chưa upload file Excel mẫu.");
+  if (!trips.length) err("Chưa nhập chuyến công tác nào.");
+  trips.forEach((tr, i) => { if (!tr.dia_diem || tr.tu === null || tr.den === null) err(`Chuyến ${i + 1}: thiếu địa điểm / ngày.`); else if (tr.den < tr.tu) err(`Chuyến ${i + 1}: 'đến ngày' sớm hơn 'từ ngày'.`); });
+  if (R.errors.length) return R;
+  let wb, L;
+  try { wb = await loadWb(tmplBuf); L = detectLayout(wb); } catch (e) { err("Không đọc được file Excel mẫu: " + e.message); return R; }
+  const pdfs = files.filter(f => extOf(f.name) === "pdf"), emls = files.filter(f => extOf(f.name) === "eml");
+  const pdfByNo = {}, pdfByMa = {};
+  for (const f of pdfs) {
+    const inv = extractInvoice(await getDoc(f, setStatus), cfg.buyer), so = inv.so_hd, ma = normMa(inv.ma_tra_cuu);
+    const pre = inv.is_hotel ? "HĐKS" : (inv.loai === "D" ? "HĐD" : "HĐX"), mark = inv.dia_chi_ok ? "" : " [SAI ĐỊA CHỈ]";
+    if (so && (lstr0(so) || so) in pdfByNo) { warn(`HĐ ${so} bị trùng (file ${f.name}) — bỏ qua bản này.`); continue; }
+    if (ma) pdfByMa[ma] = inv;
+    if (so) { pdfByNo[lstr0(so) || so] = inv; R.renamed.push([f.name, `${pre}_${so}${mark}.pdf`]); }
+    else if (ma) R.renamed.push([f.name, `${pre}_${ma}${mark}.pdf`]);
+    if (!inv.is_hotel && !inv.dia_chi_ok && inv.dia_chi_mua) warn(`HĐ ${so || ma}: địa chỉ người mua chưa khớp — thấy “${inv.dia_chi_mua}”.`);
+  }
+  const emlByNo = {};
+  for (const f of emls) { const info = emlInfo(f), so = lstr0(info.so_hd || ""); if (so) emlByNo[so] = info; }
+  // khách sạn
+  const hotel = [];
+  for (const inv of Object.values(pdfByNo)) {
+    if (!inv.is_hotel) continue;
+    const ti = matchHotelTrip(inv.ngay, trips), tr = trips[ti];
+    hotel.push({ so_hd: inv.so_hd, loai_hd: "HĐKS", mota: `Chi phí khách sạn ${tripRange(tr)}`,
+      chua_vat: Math.round((inv.so_tien || 0) - (inv.vat || 0)), vat: Math.round(inv.vat || 0), thanh_toan: Math.round(inv.so_tien || 0),
+      web: inv.web || "https://www.meinvoice.vn/tra-cuu", ma_tra_cuu: inv.ma_tra_cuu, mst_ban: inv.mst_ban, trip_idx: ti, is_last: false });
+  }
+  if (!hotel.length) warn("Không thấy hóa đơn khách sạn nào trong file upload.");
+  hotel.sort((a, b) => a.trip_idx - b.trip_idx);
+  // xăng
+  const gas = [], seenG = new Set();
+  for (const g of gasRows) {
+    const so = String(g.so_hd || "").replace(/\D/g, ""); if (!so) continue;
+    const key = lstr0(so) || so;
+    if (seenG.has(key)) { warn(`HĐ xăng ${so} bị nhập 2 lần trong bảng — chỉ tính 1 lần.`); continue; } seenG.add(key);
+    const eml = emlByNo[key]; let pdf = pdfByNo[key];
+    if (!pdf && eml && normMa(eml.ma_tra_cuu)) pdf = pdfByMa[normMa(eml.ma_tra_cuu)];
+    if (pdf && pdf.is_hotel) continue;
+    let tien = parseMoney(g.so_tien); if (tien === null && pdf) tien = pdf.so_tien;
+    if (tien === null || tien === undefined) { warn(`HĐ xăng ${so}: chưa có số tiền (OCR không đọc được) — nhập tay rồi tạo lại.`); continue; }
+    tien = Math.round(tien);
+    let ti = parseInt(g.chuyen, 10) - 1; if (isNaN(ti) || ti < 0 || ti >= trips.length) ti = matchAnyTrip(pdf ? pdf.ngay : null, trips);
+    const web = (pdf && pdf.web) || (eml && eml.web) || "", ma = (pdf && pdf.ma_tra_cuu) || (eml && eml.ma_tra_cuu) || "", mst = (pdf && pdf.mst_ban) || "";
+    const vat = pdf && pdf.vat ? Math.round(pdf.vat) : 0, tr = trips[ti];
+    gas.push({ so_hd: so, loai_hd: pdf && pdf.loai === "D" ? "HĐD" : "HĐX", mota: `Chi phí ${tr.dia_diem}: ${tripRange(tr)}`,
+      chua_vat: tien - vat, vat, thanh_toan: tien, web, ma_tra_cuu: ma, mst_ban: mst, trip_idx: ti, is_last: false });
+  }
+  if (!gas.length) { err("Không có hóa đơn xăng nào đọc được. Upload PDF + EML hóa đơn xăng, hoặc điền tay bảng 'Số tiền hóa đơn xăng'."); return R; }
+  gas.sort((a, b) => (a.trip_idx - b.trip_idx) || (a.so_hd < b.so_hd ? -1 : 1));
+  const totalKm = trips.reduce((a, t) => a + t.km, 0);
+  if (totalKm <= 0) { err("Tổng KM = 0. Nhập KM cho các chuyến."); return R; }
+  R.km = totalKm; R.km_source = "nhập tay (theo chuyến)"; R.tien_di_lai = mileage(totalKm);
+  const n0 = x => Math.round(x).toLocaleString("en-US"), lastG = gas[gas.length - 1], gocLast = lastG.thanh_toan;
+  const tongKhac = gas.slice(0, -1).reduce((a, g) => a + g.thanh_toan, 0), canCo = Math.round(R.tien_di_lai - tongKhac);
+  if (canCo < 0) { err(`Các hóa đơn xăng TRƯỚC hóa đơn cuối (${n0(tongKhac)}) đã vượt tiền đi lại theo KM (${n0(R.tien_di_lai)}). Bớt hóa đơn hoặc kiểm tra KM.`); return R; }
+  if (canCo < gocLast) {
+    lastG.thanh_toan = canCo; lastG.chua_vat = canCo - lastG.vat;
+    if (lastG.chua_vat < 0) { err(`HĐ ${lastG.so_hd}: sau khi chỉnh còn ${n0(canCo)}đ, nhỏ hơn VAT ${n0(lastG.vat)}đ → cột 'chưa VAT' âm. Thêm hóa đơn hoặc kiểm tra KM.`); return R; }
+    log(`Hóa đơn xăng cuối HĐ ${lastG.so_hd}: ${n0(gocLast)} → ${n0(canCo)} (chỉnh cho khớp KM).`);
+  } else if (canCo > gocLast) { R.thieu = canCo - gocLast; warn(`THIẾU HÓA ĐƠN XĂNG: còn thiếu ${n0(R.thieu)}đ so với tiền đi lại theo KM. Thêm hóa đơn xăng rồi tạo lại.`); }
+  lastG.is_last = true;
+  R.tien_ks = hotel.reduce((a, h) => a + h.thanh_toan, 0);
+  R.tien_pd = trips.reduce((a, t) => a + t.so_dem, 0) * L.pdRate;
+  R.tong_cp = R.tien_di_lai + R.tien_ks + R.tien_pd; R.thu_chi_them = R.tong_cp - cfg.tam_ung;
+  R.tong_hd = gas.reduce((a, g) => a + g.thanh_toan, 0); R.khop = Math.abs(R.tong_hd - R.tien_di_lai) < 1;
+  const pd = { so_hd: PERDIEM_CODE, loai_hd: null, mota: "Per-diem", chua_vat: R.tien_pd, vat: 0, thanh_toan: R.tien_pd, web: "", ma_tra_cuu: "", mst_ban: "", trip_idx: null, is_last: false };
+  const all = [...gas, ...hotel, pd];
+  if (all.length > L.dntt_inv_slots) { err(`${all.length} dòng hóa đơn nhưng mẫu DNTT chỉ ${L.dntt_inv_slots} dòng. Bớt hóa đơn hoặc dùng mẫu có nhiều dòng hơn.`); return R; }
+  R.invoices = all;
+  const perTrip = {}; hotel.forEach(h => perTrip[h.trip_idx] = (perTrip[h.trip_idx] || 0) + h.thanh_toan);
+  try { R.xlsx = await fillMulti(wb, L, cfg, trips, all, perTrip, khuVuc || trips[0].dia_diem); } catch (e) { err("Lỗi khi điền Excel: " + e.message); return R; }
+  const nm = stripDia(L.requestor) || "CS"; R.out_filename = `CS ${nm} - ${MON[cfg.month]} ${cfg.year}.xlsx`; R.ok = true; return R;
+}
+
+/* ---------------------------- zip ---------------------------- */
+async function buildFullZip(R, files) {
+  const z = new JSZip(), by = Object.fromEntries(files.map(f => [f.name, f.bytes]));
+  if (R.xlsx) z.file(R.out_filename, R.xlsx);
+  R.renamed.forEach(([o, n]) => { if (by[o]) z.file("Hóa đơn/" + n, by[o]); });
+  return z.generateAsync({ type: "blob", compression: "DEFLATE" });
+}
+async function buildRenamedZip(R, files) {
+  const z = new JSZip(), by = Object.fromEntries(files.map(f => [f.name, f.bytes]));
+  R.renamed.forEach(([o, n]) => { if (by[o]) z.file(n, by[o]); });
+  return z.generateAsync({ type: "blob", compression: "DEFLATE" });
+}
+
+/* ============================== GIAO DIỆN ============================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtN = n => Math.round(n).toLocaleString("en-US");
+const state = { files: [], tmpl: null, tmplName: "", mode: "simple", gasSig: "" };
+
+// bảng sửa được
+function makeTable(el, cols, initial) {
+  const t = { el, cols, rows: [] };
+  t.render = () => {
+    el.innerHTML = `<table><thead><tr>${cols.map(c => `<th class="${c.type === "number" ? "num" : ""}">${esc(c.label)}</th>`).join("")}<th></th></tr></thead><tbody>${
+      t.rows.map((r, i) => `<tr>${cols.map(c => `<td><input data-i="${i}" data-k="${c.key}" type="${c.type}" ${c.type === "number" ? 'step="any"' : ""} value="${esc(r[c.key] ?? "")}"></td>`).join("")}<td><button class="mini" data-del="${i}">✕</button></td></tr>`).join("")
+    }</tbody></table><button class="mini" data-add="1" style="margin-top:6px">+ Thêm dòng</button>`;
+  };
+  t.blank = () => Object.fromEntries(cols.map(c => [c.key, c.def ?? ""]));
+  el.addEventListener("input", e => { const i = e.target.dataset.i, k = e.target.dataset.k; if (i !== undefined) t.rows[+i][k] = e.target.value; });
+  el.addEventListener("click", e => {
+    if (e.target.dataset.del !== undefined) { t.rows.splice(+e.target.dataset.del, 1); if (!t.rows.length) t.rows.push(t.blank()); t.render(); }
+    if (e.target.dataset.add) { t.rows.push(t.blank()); t.render(); }
+  });
+  t.set = rows => { t.rows = rows.length ? rows : [t.blank()]; t.render(); };
+  t.set(initial); return t;
+}
+const tblManual = makeTable($("tbl-manual"), [{ key: "so_hd", label: "Số hóa đơn", type: "text" }, { key: "mota", label: "Mô tả", type: "text" }, { key: "override", label: "Số tiền (ghi đè)", type: "number" }], []);
+const tblTrips = makeTable($("tbl-trips"), [{ key: "dia_diem", label: "Địa điểm", type: "text" }, { key: "tu", label: "Từ ngày", type: "date" }, { key: "den", label: "Đến ngày", type: "date" },
+  { key: "so_dem", label: "Số đêm", type: "number", def: 0 }, { key: "km", label: "Tổng KM", type: "number", def: 0 }], []);
+const tblGas = makeTable($("tbl-gas"), [{ key: "so_hd", label: "Số hóa đơn", type: "text" }, { key: "so_tien", label: "Số tiền", type: "number" }, { key: "chuyen", label: "Chuyến", type: "number", def: 1 }], []);
+
+// mặc định
+(function init() {
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth() + 1;
+  const tu = new Date(Date.UTC(y, m - 1, 1)); tu.setUTCDate(tu.getUTCDate() - 11);
+  $("tu").value = tu.toISOString().slice(0, 10); $("den").value = `${y}-${p2(m)}-20`;
+  const saved = JSON.parse(localStorage.getItem("ctp_buyer") || "null") || {};
+  $("b_ten").value = saved.ten || TEN_NGUOI_MUA; $("b_mst").value = saved.mst || MST_NGUOI_MUA; $("b_dc").value = saved.dia_chi || DIA_CHI_CHUAN;
+  ["b_ten", "b_mst", "b_dc"].forEach(id => $(id).addEventListener("change", () => localStorage.setItem("ctp_buyer", JSON.stringify(getBuyer()))));
+  // ô ít khi đổi: nhớ giá trị gõ lần trước trên máy này
+  ["diadiem", "khuvuc"].forEach(id => { const k = "ctp_" + id; $(id).value = localStorage.getItem(k) || ""; $(id).addEventListener("input", () => localStorage.setItem(k, $(id).value)); });
+})();
+const getBuyer = () => ({ ten: $("b_ten").value.trim(), mst: $("b_mst").value.trim(), dia_chi: $("b_dc").value.trim() });
+
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener("change", () => {
+  state.mode = document.querySelector('input[name="mode"]:checked').value;
+  $("sec-simple").classList.toggle("hide", state.mode !== "simple"); $("sec-multi").classList.toggle("hide", state.mode !== "multi");
+  renderFiles(); renderTmpl();
+}));
+
+// chọn file
+const picker = $("pick"); let pickKind = null;
+function wireDrop(id, kind) {
+  const el = $(id);
+  el.addEventListener("click", () => { pickKind = kind; picker.accept = kind === "inv" ? ".pdf,.eml" : ".xlsx"; picker.multiple = kind === "inv"; picker.value = ""; picker.click(); });
+  el.addEventListener("dragover", e => { e.preventDefault(); el.classList.add("over"); });
+  el.addEventListener("dragleave", () => el.classList.remove("over"));
+  el.addEventListener("drop", e => { e.preventDefault(); el.classList.remove("over"); handleFiles(kind, [...e.dataTransfer.files]); });
+}
+["drop-s", "drop-m"].forEach(id => wireDrop(id, "inv")); ["drop-t1", "drop-t2"].forEach(id => wireDrop(id, "tmpl"));
+picker.addEventListener("change", () => handleFiles(pickKind, [...picker.files]));
+async function handleFiles(kind, list) {
+  if (kind === "tmpl") {
+    const f = list.find(x => extOf(x.name) === "xlsx"); if (!f) return;
+    state.tmpl = await f.arrayBuffer(); state.tmplName = f.name; renderTmpl();
+  } else {
+    for (const f of list) {
+      if (!["pdf", "eml"].includes(extOf(f.name))) continue;
+      const bytes = new Uint8Array(await f.arrayBuffer()), i = state.files.findIndex(x => x.name === f.name);
+      const rec = { name: f.name, size: f.size, bytes }; if (i >= 0) state.files[i] = rec; else state.files.push(rec);
+    }
+    renderFiles(); if (state.mode === "multi") autoReadGas();
+  }
+}
+function renderFiles() {
+  const h = state.files.length ? `${state.files.length} file: ` + state.files.map(f => esc(f.name)).join(" · ") + ` <a href="#" id="clrFiles">xóa hết</a>` : "";
+  $("files-s").innerHTML = h; $("files-m").innerHTML = h;
+  document.querySelectorAll("#clrFiles").forEach(a => a.onclick = e => { e.preventDefault(); state.files = []; state.gasSig = ""; renderFiles(); });
+}
+function renderTmpl() { const t = state.tmplName ? "📄 " + esc(state.tmplName) : ""; $("tmplname-s").innerHTML = t; $("tmplname-m").innerHTML = t; }
+
+// bảng chuyến → danh sách chuyến
+function readTrips() {
+  const out = [];
+  tblTrips.rows.forEach(r => {
+    const dd = String(r.dia_diem || "").trim(), tu = parseDate(r.tu), den = parseDate(r.den);
+    if (!dd && tu === null) return;
+    out.push({ dia_diem: dd, tu, den, so_dem: parseInt(r.so_dem, 10) || 0, km: parseFloat(r.km) || 0 });
+  });
+  return out;
+}
+const setStatus = m => { $("status").textContent = m || ""; };
+async function autoReadGas(force) {
+  const trips = readTrips().filter(t => t.tu !== null && t.den !== null);
+  // chỉ đọc lại khi danh sách file đổi — sửa bảng chuyến KHÔNG được xóa số tiền đã soát tay
+  const sig = state.files.map(f => f.name + f.size).sort().join("|");
+  if (!state.files.length || (!force && sig === state.gasSig)) return;
+  state.gasSig = sig;
+  try {
+    setStatus("Đang đọc hóa đơn xăng (có thể OCR, vài giây mỗi ảnh)…");
+    const rows = await prefillGasRows(state.files, trips, setStatus);
+    tblGas.set(rows.map(r => ({ so_hd: r.so_hd, so_tien: r.so_tien ?? "", chuyen: r.chuyen })));
+  } catch (e) { $("problems").innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  setStatus("");
+}
+$("btnReadGas").addEventListener("click", () => autoReadGas(true));
+
+// chạy
+$("go").addEventListener("click", async () => {
+  const btn = $("go"); $("problems").innerHTML = ""; $("result").innerHTML = "";
+  const MULTI = state.mode === "multi", [month, year] = parseMonthYear($("thang").value), pr = [];
+  const tu = parseDate($("tu").value), den = parseDate($("den").value);
+  if (!month || month < 1 || month > 12) pr.push("Ô 'Tháng công tác phí' phải dạng M/YYYY, ví dụ 9/2026.");
+  if (tu === null || den === null) pr.push("Chọn đủ 'Từ ngày' và 'Đến ngày'.");
+  if (!state.files.length) pr.push("Chưa upload hóa đơn.");
+  if (!state.tmpl) pr.push("Chưa chọn file Excel mẫu tháng trước.");
+  const km = parseFloat($("km").value) || 0;
+  if (!MULTI && !km) pr.push("Nhập tổng KM.");
+  if (pr.length) { $("problems").innerHTML = pr.map(p => `<div class="msg err">${esc(p)}</div>`).join(""); return; }
+  const cfg = { month, year, tu_ngay: tu, den_ngay: den, dia_diem: $("diadiem").value.trim(), muc_dich: $("mucdich").value.trim(),
+    so_dem: parseInt($("sodem").value, 10) || 0, so_ngay_pd: parseInt($("songaypd").value, 10) || 0, tam_ung: parseInt($("tamung").value, 10) || 0,
+    km_override: km || null, strict_addr: document.querySelector('input[name="dc"]:checked').value === "strict", buyer: getBuyer() };
+  btn.disabled = true; setStatus("Đang xử lý…");
+  let R;
+  try {
+    if (MULTI) {
+      const gasRows = tblGas.rows.filter(r => r.so_hd || r.so_tien).map(r => ({ so_hd: r.so_hd, so_tien: r.so_tien, chuyen: r.chuyen }));
+      R = await generateMulti(state.tmpl, state.files, cfg, readTrips(), gasRows, $("khuvuc").value.trim(), setStatus);
+    } else {
+      const manual = tblManual.rows.filter(r => r.so_hd || r.mota).map(r => ({ so_hd: r.so_hd, mota: r.mota, override: r.override }));
+      R = await generate(state.tmpl, state.files, cfg, manual.length ? manual : null, setStatus);
+    }
+  } catch (e) { R = newResult(); R.errors.push("Lỗi không mong đợi: " + e.message); console.error(e); }
+  btn.disabled = false; setStatus("");
+  if (R.errors.length) { $("problems").innerHTML = R.errors.map(e => `<div class="msg err">${esc(e)}</div>`).join(""); return; }
+  try { await showResult(R, cfg, MULTI); }
+  catch (e) { console.error(e); $("problems").innerHTML = `<div class="msg err">Không tạo được nút tải về: ${esc(e.message)}</div>`; }
+});
+let dlUrls = [];   // link tải của lần tạo trước — giải phóng khi tạo lại để bộ nhớ không phình
+function dlLink(blobOrBytes, name, label, primary) {
+  const blob = blobOrBytes instanceof Blob ? blobOrBytes : new Blob([blobOrBytes]);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; dlUrls.push(a.href);
+  const b = document.createElement("button"); b.textContent = label; if (primary) b.className = "primary"; a.appendChild(b); return a;
+}
+async function showResult(R, cfg, MULTI) {
+  dlUrls.forEach(u => URL.revokeObjectURL(u)); dlUrls = [];
+  const m = (l, v, s) => `<div class="metric"><small>${l}${s ? " · " + esc(s) : ""}</small><b>${v}</b></div>`;
+  let h = R.warnings.map(w => `<div class="msg warn">${esc(w)}</div>`).join("");
+  h += `<div class="msg ok">Xong — <b>${esc(R.out_filename)}</b></div><div class="metrics">` + m("Tổng KM", fmtN(R.km), MULTI ? "" : R.km_source) + m("Tiền đi lại (KM)", fmtN(R.tien_di_lai));
+  if (MULTI) h += m("Khách sạn", fmtN(R.tien_ks)) + m("Per-diem", fmtN(R.tien_pd)); h += m("TỔNG CHI PHÍ", fmtN(R.tong_cp));
+  if (cfg.tam_ung) h += m("Thu / chi thêm", fmtN(R.thu_chi_them)); h += `</div>`;
+  if (R.khop) h += `<div class="msg ok">✅ Tổng hóa đơn xăng ${fmtN(R.tong_hd)} = tiền đi lại theo KM ${fmtN(R.tien_di_lai)} — KHỚP.</div>`;
+  else if (R.thieu) h += `<div class="msg warn">⚠️ Thiếu ${fmtN(R.thieu)}đ hóa đơn xăng so với tiền đi lại theo KM. File vẫn tạo được.</div>`;
+  h += `<table><thead><tr><th>HĐ</th><th>Loại</th><th class="num">Chưa VAT</th><th class="num">VAT</th><th class="num">Thanh toán</th><th>Nội dung</th><th></th></tr></thead><tbody>` +
+    R.invoices.map(r => `<tr><td>${esc(r.so_hd)}</td><td>${esc(r.loai_hd || "per-diem")}</td><td class="num">${fmtN(r.chua_vat)}</td><td class="num">${fmtN(r.vat)}</td><td class="num">${fmtN(r.thanh_toan)}</td><td>${esc(r.mota)}</td><td>${r.is_last ? "← chỉnh" : ""}</td></tr>`).join("") + `</tbody></table>`;
+  h += R.log.map(l => `<div class="log">• ${esc(l)}</div>`).join("") + `<hr><div class="dl" id="dl"></div>` +
+    `<div class="msg info">Mở file Excel bằng Excel/Numbers <b>một lần</b> cho công thức (tổng tiền, đọc thành chữ) tự tính lại, rồi lưu.</div>`;
+  $("result").innerHTML = h;
+  const dl = $("dl"), tag = `${MON[cfg.month]} ${cfg.year}`;
+  dl.appendChild(dlLink(await buildFullZip(R, state.files), `Cong tac phi - ${tag}.zip`, "⬇️  TẢI TẤT CẢ — file Excel + hóa đơn đã đổi tên (.zip)", true));
+  const row = document.createElement("div"); row.className = "row c2";
+  row.appendChild(dlLink(R.xlsx, R.out_filename, "⬇️  Chỉ file Excel")); row.appendChild(dlLink(await buildRenamedZip(R, state.files), `Hoa don - ${tag}.zip`, "⬇️  Chỉ hóa đơn (.zip)"));
+  dl.appendChild(row);
+  $("result").scrollIntoView({ behavior: "smooth" });
+}
+window.BOT = { pdfText, extractInvoice, getDoc, emlInfo, emlInvoiceNo, generate, generateMulti, prefillGasRows, detectLayout, loadWb, chiaKy, mileage, parseMonthYear, parseDate, mkD, fmtD, normAddr };
+</script>
+</body>
+</html>

@@ -33,6 +33,14 @@ pip3 install --user -r requirements.txt
 streamlit run app.py
 ```
 
+## Bản HTML (mở bằng trình duyệt, không cần server)
+`bot-cong-tac-phi.html` — bấm đúp để mở. Cùng logic với `core.py` (cả chế độ lưu trú/nhiều chuyến và OCR),
+chạy hoàn toàn trong trình duyệt: file không rời khỏi máy. Cần có mạng để tải thư viện (PDF.js, ExcelJS, JSZip,
+Tesseract). Không đọc được file Numbers → gõ tay tổng KM. Ô "Địa điểm công tác" và "Khu vực chung"
+nhớ giá trị gõ lần trước (lưu trong trình duyệt). Thư viện được ghim phiên bản + mã băm `integrity`:
+đổi phiên bản thì phải tính lại mã băm, nếu không trình duyệt sẽ chặn.
+Sửa logic ở `core.py` thì sửa cả trong file HTML — `npm test` sẽ báo nếu hai bên lệch nhau.
+
 ## Bản chạy tại máy (không cần web)
 `local/tao_cong_tac_phi.py` + `local/Tao cong tac phi.command` — lớp mỏng: chỉ đọc file
 `config_cong_tac_phi.xlsx` + thư mục hóa đơn, gọi `core.generate` (cùng logic bản web, kể cả OCR
@@ -42,5 +50,6 @@ Chế độ có lưu trú / nhiều chuyến chỉ có ở bản web. File confi
 
 ## Test
 ```
-python3 test_core.py
+python3 test_core.py          # logic Python
+npm install && npm test       # bản HTML: chạy cùng dữ liệu giả qua JS và core.py, so kết quả
 ```

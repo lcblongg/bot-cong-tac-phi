@@ -40,11 +40,23 @@ def test_extract_invoice_fields(monkeypatch=None):
     assert d["dia_chi_ok"] and d["loai"] == "X"
 
 
-def _template():
+def _template(labels=True, shift=0, pd_rate=None):
+    """Mẫu tối giản. labels=False: mẫu trống. shift: chèn thêm dòng trước bảng hóa đơn DNTT."""
     wb = openpyxl.Workbook()
-    wb.active.title = "DNTT"
-    wb.create_sheet(" Bảng kê chi tiết ")
-    wb.create_sheet("Tra cứu HĐ")
+    dn = wb.active
+    dn.title = "DNTT"
+    bk = wb.create_sheet(" Bảng kê chi tiết ")
+    tc = wb.create_sheet("Tra cứu HĐ")
+    if labels:
+        dn["A9"], dn["A11"] = "STT", "Tổng cộng/ Total:"
+        dn[f"A{24 + shift}"], dn[f"A{25 + shift}"] = "BẢNG KÊ CHỨNG TỪ", "STT"
+        dn[f"G{34 + shift}"] = f"=SUM(G{27 + shift}:G{33 + shift})"
+        bk["B4"], bk["B5"], bk["D12"] = "Mục đích công tác", "Địa điểm công tác", "Tổng:"
+        bk["B15"], bk["B21"] = "(No.)", "Tổng cộng (Total)"
+        bk["E22"], bk["E23"] = "Tổng chi phí", "Tạm ứng (Advance)"
+        if pd_rate:
+            bk["H6"], bk["I6"] = "Per-diem", pd_rate
+        tc["B2"] = "Loại HĐ"
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -62,20 +74,20 @@ def test_tracuu_column_E_is_seller_mst():
 
 def test_layout_missing_label_is_error_not_guess():
     try:
-        core.detect_layout(openpyxl.load_workbook(io.BytesIO(_template())))
+        core.detect_layout(openpyxl.load_workbook(io.BytesIO(_template(labels=False))))
         assert False, "mẫu thiếu nhãn phải báo lỗi"
     except ValueError as e:
         assert "thiếu nhãn" in str(e)
 
 
-def _gen(invs, km):
+def _gen(invs, km, tmpl=None, so_ngay_pd=0):
     fake = iter(invs)
     orig, core.extract_invoice = core.extract_invoice, lambda b, buyer=None: dict(next(fake))
     try:
         cfg = core.Config(month=8, year=2026, tu_ngay=dt.date(2026, 7, 21),
-                          den_ngay=dt.date(2026, 8, 20), km_override=km)
+                          den_ngay=dt.date(2026, 8, 20), km_override=km, so_ngay_pd=so_ngay_pd)
         files = [(f"f{i}.pdf", b"x") for i in range(len(invs))]
-        return core.generate(_template(), files, cfg)
+        return core.generate(tmpl or _template(), files, cfg)
     finally:
         core.extract_invoice = orig
 
@@ -83,7 +95,7 @@ def _gen(invs, km):
 def _inv(so, tien, vat=0, ocr=False, ngay=dt.date(2026, 8, 1)):
     return {"so_hd": so, "so_tien": tien, "vat": vat, "web": "w", "ma_tra_cuu": "m",
             "mst_ban": "0301234567", "dia_chi_mua": "x", "dia_chi_ok": True, "ngay": ngay,
-            "loai": "X", "is_hotel": False, "so_dem": None, "from_ocr": ocr}
+            "loai": "X", "is_hotel": False, "from_ocr": ocr}
 
 
 def test_generate_ok_ocr_warning_and_duplicate():
@@ -97,6 +109,30 @@ def test_generate_ok_ocr_warning_and_duplicate():
 def test_generate_negative_vat_after_adjust_is_error():
     R = _gen([_inv("1", 1_000_000), _inv("2", 300_000, vat=50_000, ngay=dt.date(2026, 8, 9))], km=680)  # cần 1.020.000
     assert not R.ok and any("VAT" in e for e in R.errors)
+
+
+def test_simple_mode_rejects_shifted_template_and_reads_perdiem_rate():
+    R = _gen([_inv("1", 1_200_000)], km=800, tmpl=_template(shift=1))
+    assert not R.ok and any("lệch vị trí" in e for e in R.errors)
+    R = _gen([_inv("1", 1_200_000)], km=800, tmpl=_template(pd_rate=250_000), so_ngay_pd=2)
+    assert R.ok and R.tien_pd == 500_000                   # định mức lấy từ mẫu, không phải 200.000
+
+
+def test_ocr_address_tolerates_small_errors_text_pdf_does_not():
+    sai1chu = ("CÔNG TY CỔ PHẦN CPM VIỆT NAM Mã số thuế: 0305908974 "
+               "Tầng 5, Số 231 – 233 Lô Thánh Tôn, Phường Bến Thành, TP Hồ Chí Minh, Việt Nam "
+               "Số (No): 00128208 Tổng cộng tiền thanh toán: 660.088")
+    o_pdf, o_ocr = core._pdf_text, core.ocr_text
+    try:
+        core._pdf_text = lambda b: sai1chu
+        assert not core.extract_invoice(b"x")["dia_chi_ok"]          # PDF chữ: phải khớp tuyệt đối
+        core._pdf_text, core.ocr_text = (lambda b: ""), (lambda b: sai1chu)
+        d = core.extract_invoice(b"x")
+        assert d["from_ocr"] and d["dia_chi_ok"]                      # OCR: sai 1 chữ vẫn nhận
+        core.ocr_text = lambda b: sai1chu.replace("Lô Thánh Tôn, Phường Bến Thành", "Nguyễn Huệ, Quận 1")
+        assert not core.extract_invoice(b"x")["dia_chi_ok"]          # OCR: địa chỉ khác hẳn -> sai
+    finally:
+        core._pdf_text, core.ocr_text = o_pdf, o_ocr
 
 
 if __name__ == "__main__":

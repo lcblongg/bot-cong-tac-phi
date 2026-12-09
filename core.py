@@ -222,7 +222,7 @@ def extract_invoice(pdf_bytes: bytes, buyer=None) -> dict:
     t = collapse(_pdf_text(pdf_bytes))
     d = {"so_hd": None, "so_tien": None, "vat": 0, "web": "", "ma_tra_cuu": "",
          "mst_ban": "", "dia_chi_mua": "", "dia_chi_ok": False, "ngay": None,
-         "loai": "X", "is_hotel": False, "so_dem": None, "from_ocr": False}
+         "loai": "X", "is_hotel": False, "from_ocr": False}
     if not t:
         raw = ocr_text(pdf_bytes)          # PDF ảnh (Petrolimex) -> thử OCR
         t = collapse(raw)
@@ -237,9 +237,6 @@ def extract_invoice(pdf_bytes: bytes, buyer=None) -> dict:
                  t, re.I):
         d["is_hotel"] = True
         d["loai"] = "KS"
-        m = re.search(r"\bĐêm\s+(\d{1,2})\b", t) or re.search(r"phòng[^0-9]{0,30}?(\d{1,2})\s*đêm", t, re.I)
-        if m:
-            d["so_dem"] = int(m.group(1))
 
     m = (re.search(r"Số\s*\(No\)?\s*:\s*(\d{5,10})", t)
          or re.search(r"Ký hiệu[^0-9]{0,20}?Số:\s*(\d{5,10})", t)
@@ -297,13 +294,32 @@ def extract_invoice(pdf_bytes: bytes, buyer=None) -> dict:
     if m:
         d["dia_chi_mua"] = collapse(m.group(1))
     tnd = _strip_diacritics(t).lower()          # bỏ dấu để chịu được lỗi OCR
-    ten_ok = _strip_diacritics(ten_mua).lower() in tnd
-    d["dia_chi_ok"] = (
-        ten_ok and mst_mua in t
-        and bool(d["dia_chi_mua"])
-        and norm_addr(d["dia_chi_mua"]) == norm_addr(dc_chuan)
-    )
+    ocr = d["from_ocr"]
+    if not d["dia_chi_mua"] and ocr:            # OCR hay mất dấu ("Tang 5 ...")
+        m = re.search(r"(tang\s*\d+.{5,120}?(?:viet\s*nam|vietnam)\.?)", _strip_diacritics(t), re.I)
+        if m:
+            d["dia_chi_mua"] = collapse(m.group(1))
+    # PDF chữ: khớp chính xác. Ảnh OCR hay sai 1-2 ký tự -> cho phép giống >= 88% (vẫn cần MST người mua).
+    a, b = norm_addr(d["dia_chi_mua"]), norm_addr(dc_chuan)
+    same_addr = bool(d["dia_chi_mua"]) and (a == b or (ocr and similarity(a, b) >= 0.88))
+    ten_ok = _strip_diacritics(ten_mua).lower() in tnd or ocr
+    d["dia_chi_ok"] = ten_ok and mst_mua in t and same_addr
     return d
+
+
+def similarity(a: str, b: str) -> float:
+    """1 - khoảng cách Levenshtein / độ dài chuỗi dài hơn (giống bản HTML)."""
+    if a == b:
+        return 1.0
+    if not a or not b:
+        return 0.0
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return 1 - prev[-1] / max(len(a), len(b))
 
 
 def _eml_text(eml_bytes: bytes):
@@ -447,6 +463,22 @@ class Result:
 
 
 # ------------------------------ điền Excel -----------------------------------
+def simple_layout(template_bytes: bytes) -> "Layout":
+    """Chế độ đơn giản ghi vào ô cố định -> đối chiếu với nhãn trên mẫu; lệch thì báo lỗi, không ghi bừa."""
+    L = detect_layout(openpyxl.load_workbook(io.BytesIO(template_bytes)))
+    lech = [ten for ten, ok in (
+        (f"hóa đơn DNTT từ dòng {DNTT_INV_ROW0}",
+         L.dntt_inv_row0 == DNTT_INV_ROW0 and L.dntt_inv_slots >= DNTT_INV_ROW_MAX - DNTT_INV_ROW0 + 1),
+        ("địa điểm/ngày ở dòng 7 (C7, D7)", L.bk_trip_row0 == 7),
+        ("KM ở D16", L.bk_claim_row0 == 16),
+        ("tạm ứng ở H23", L.bk_tam_ung_cell == "H23"),
+        (f"Tra cứu HĐ từ dòng {TRACUU_ROW0}", L.tc_row0 == TRACUU_ROW0)) if not ok]
+    if lech:
+        raise ValueError("mẫu bị chèn/xóa dòng, lệch vị trí: " + "; ".join(lech)
+                         + ". Dùng file tháng trước chưa sửa bố cục.")
+    return L
+
+
 def fill_workbook(template_bytes: bytes, cfg: Config, invoices, km) -> bytes:
     wb = openpyxl.load_workbook(io.BytesIO(template_bytes))
 
@@ -654,9 +686,14 @@ def generate(template_bytes: bytes,
         err("Chưa có số KM: upload file Numbers, hoặc chọn 'Gõ tay' và nhập tổng KM.")
         return R
 
+    try:
+        L = simple_layout(template_bytes)
+    except Exception as ex:
+        err(f"File Excel mẫu: {ex}")
+        return R
     R.tien_di_lai = mileage_amount(R.km)
     R.tien_ks = cfg.so_dem * HOTEL_RATE
-    R.tien_pd = cfg.so_ngay_pd * PD_RATE
+    R.tien_pd = cfg.so_ngay_pd * L.pd_rate
     R.tong_cp = R.tien_di_lai + R.tien_ks + R.tien_pd
     R.thu_chi_them = R.tong_cp - cfg.tam_ung
 
@@ -750,8 +787,6 @@ class Trip:
 class Layout:
     # DNTT
     dntt_desc_row0: int          # dòng diễn giải đầu (thường 10)
-    dntt_n_desc: int             # số dòng diễn giải (1 hoặc 2)
-    dntt_total_row: int          # dòng "Tổng cộng/ Total:"
     dntt_inv_row0: int           # dòng hóa đơn đầu trong "Bảng kê chứng từ"
     dntt_inv_slots: int          # số dòng hóa đơn tối đa
     dntt_sum_row: int
@@ -761,10 +796,8 @@ class Layout:
     bk_trip_slots: int
     bk_claim_row0: int
     bk_claim_slots: int
-    bk_claim_total_row: int
     bk_h3: str = "H3"
     pd_rate: int = PD_RATE
-    bk_tong_cp_cell: str = "H25"
     bk_tam_ung_cell: str = "H23"
     bk_muc_dich_cell: str = "C4"
     # Tra cứu HĐ
@@ -800,8 +833,7 @@ def detect_layout(wb) -> Layout:
     # --- DNTT: khối trên ---
     r_stt = need(_find_row(dn, "A", "STT", 1, 15), "STT") or 9
     desc0 = r_stt + 1
-    total_row = need(_find_row(dn, "A", "Tổng cộng", desc0, desc0 + 8), "Tổng cộng") or (desc0 + 1)
-    n_desc = max(1, total_row - desc0)
+    need(_find_row(dn, "A", "Tổng cộng", desc0, desc0 + 8), "Tổng cộng")
 
     # --- DNTT: bảng kê chứng từ ---
     r_bk = need(_find_row(dn, "A", "BẢNG KÊ CHỨNG TỪ", 15, 40), "BẢNG KÊ CHỨNG TỪ")
@@ -850,12 +882,12 @@ def detect_layout(wb) -> Layout:
         raise ValueError("Mẫu Excel thiếu nhãn: " + "; ".join(miss) +
                          ". BOT không đoán vị trí — hãy dùng file tháng trước, chưa sửa tiêu đề.")
     return Layout(
-        dntt_desc_row0=desc0, dntt_n_desc=n_desc, dntt_total_row=total_row,
+        dntt_desc_row0=desc0,
         dntt_inv_row0=inv0, dntt_inv_slots=slots, dntt_sum_row=sum_row,
         bk_sheet=bk_name, bk_trip_row0=trip0, bk_trip_slots=trip_slots,
-        bk_claim_row0=claim0, bk_claim_slots=claim_slots, bk_claim_total_row=r_claim_total,
+        bk_claim_row0=claim0, bk_claim_slots=claim_slots,
         bk_h3=h3, pd_rate=pd_rate,
-        bk_tong_cp_cell=f"H{r_tongcp}", bk_tam_ung_cell=f"H{r_tamung}",
+        bk_tam_ung_cell=f"H{r_tamung}",
         bk_muc_dich_cell=f"C{r_mucdich}",
         tc_sheet=tc_name, tc_row0=(_find_row(wb[tc_name], "B", "Loại HĐ", 1, 6) or 2) + 1,
         requestor=str(dn["D5"].value or "").strip(),
